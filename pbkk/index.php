@@ -160,6 +160,13 @@
                 <p>Instalasi framework Laravel 13 via Composer, Artisan CLI, serta implementasi routing dan Blade view sederhana Hello World.</p>
             </a>
 
+            <a href="pertemuan14/" class="tugas-card">
+                <span class="badge-status" style="background: rgba(16, 185, 129, 0.15); color: #059669;">Tersedia</span>
+                <div class="card-icon">🎟️</div>
+                <h2>Tugas Pertemuan 14: TIKETIN (CI4 + Midtrans + shadcn Admin)</h2>
+                <p>Implementasi PRD aplikasi pemesanan tiket online TIKETIN berbasis CodeIgniter 4, RBAC 4 peran, Midtrans Webhook SHA-512, E-Ticket QR, dan console admin bergaya shadcn/ui.</p>
+            </a>
+
             <!-- <div class="tugas-card" style="cursor: default;">
                 <span class="badge-status">Mendatang</span>
                 <div class="card-icon">🎯</div>
