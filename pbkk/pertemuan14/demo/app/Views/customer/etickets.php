@@ -1,7 +1,7 @@
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('content') ?>
-<div class="sf-container" style="padding:28px 20px 44px; max-width:920px;">
+<div class="sf-container sf-container-narrow" style="padding-top:28px; padding-bottom:44px;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
         <div>
             <a href="<?= base_url('bookings') ?>" style="color:#2563eb; font-size:0.84rem; font-weight:600;">&larr; Pesanan Saya</a>
@@ -25,7 +25,7 @@
                     <?= esc(date('d M Y', strtotime($t['event_date']))) ?> · <?= esc(substr($t['start_time'], 0, 5)) ?> WIB · <?= esc($t['venue']) ?>, <?= esc($t['city']) ?>
                 </div>
 
-                <div style="display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; padding-top:12px; border-top:1px solid #e2e8f0; font-size:0.82rem;">
+                <div class="eticket-meta-grid">
                     <div>
                         <div style="color:#64748b; font-size:0.72rem;">Kategori Tiket</div>
                         <strong><?= esc($t['ticket_name']) ?></strong>

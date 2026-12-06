@@ -8,7 +8,7 @@
     </div>
 </div>
 
-<div class="shadcn-grid-2" style="grid-template-columns: 0.95fr 1.25fr; align-items:start;">
+<div class="shadcn-grid-checkin">
     <div class="shadcn-card">
         <h2 style="margin:0 0 4px; font-size:1rem; font-weight:600;">Scan / Input E-Ticket Code</h2>
         <p style="margin:0 0 14px; font-size:0.78rem; color:#71717a;">Masukkan Kode Tiket (<code>ETK-...</code>) atau <code>QR-TIKETIN-...</code> token.</p>

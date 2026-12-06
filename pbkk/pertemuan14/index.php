@@ -247,6 +247,11 @@ public function handleWebhookPayload(array $payload): array
                 <div class="screenshot-caption">Gambar 6: Gate QR Check-in Terminal untuk Ticket Officer — validasi token QR berhasil dan terekam pada Recent Gate Check-ins.</div>
             </div>
 
+            <div class="screenshot-frame">
+                <img src="screenshots/07-admin-mobile-drawer.png" alt="Mobile Responsive Drawer Console" style="max-width: 390px;">
+                <div class="screenshot-caption">Gambar 7: Tampilan Responsif Mobile (390px) pada shadcn Console lengkap dengan slide-out navigation drawer tanpa horizontal overflow.</div>
+            </div>
+
             <!-- 6. Tanya Jawab -->
             <h2>6. Tanya Jawab Implementasi</h2>
             <div class="qa-box">

@@ -9,7 +9,7 @@
     <a href="<?= base_url('/') ?>" class="shadcn-btn shadcn-btn-outline">Preview Storefront</a>
 </div>
 
-<div class="shadcn-grid-2" style="grid-template-columns: 0.95fr 1.45fr; align-items:start;">
+<div class="shadcn-grid-events">
     <div class="shadcn-card">
         <h2 style="margin:0 0 4px; font-size:1rem; font-weight:600;">Publish New Event</h2>
         <p style="margin:0 0 14px; font-size:0.78rem; color:#71717a;">Event langsung tayang di halaman katalog publik.</p>
@@ -102,7 +102,7 @@
                     </tbody>
                 </table>
 
-                <form method="post" action="<?= base_url('admin/events/' . $ev['id'] . '/tickets') ?>" style="display:grid; grid-template-columns:1.4fr 1fr 0.7fr 0.7fr auto; gap:8px; align-items:center; padding-top:10px; border-top:1px solid #f4f4f5;">
+                <form method="post" action="<?= base_url('admin/events/' . $ev['id'] . '/tickets') ?>" class="tier-form-grid">
                     <input type="text" name="ticket_name" class="shadcn-input" placeholder="Kategori baru (VIP)" required>
                     <input type="number" name="price" class="shadcn-input" placeholder="Harga" min="0" step="1000" required>
                     <input type="number" name="quota" class="shadcn-input" placeholder="Kuota" min="1" required>

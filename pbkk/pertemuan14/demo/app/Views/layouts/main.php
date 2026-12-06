@@ -14,7 +14,10 @@
                 <span>TIKETIN</span>
             </a>
 
-            <nav class="sf-nav-links">
+            <button type="button" class="sf-mobile-toggle" aria-label="Toggle Navigation"
+                    onclick="document.getElementById('sfNavLinks').classList.toggle('open')">&#9776;</button>
+
+            <nav class="sf-nav-links" id="sfNavLinks">
                 <a href="<?= base_url('/') ?>" class="sf-link">Jelajah Event</a>
                 <?php if (session('user_id')): ?>
                     <a href="<?= base_url('bookings') ?>" class="sf-link">Pesanan Saya</a>

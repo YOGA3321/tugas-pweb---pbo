@@ -1,12 +1,12 @@
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('content') ?>
-<div class="sf-container" style="padding:28px 20px 44px; max-width:960px;">
+<div class="sf-container sf-container-narrow" style="padding-top:28px; padding-bottom:44px;">
     <div style="margin-bottom:16px;">
         <a href="<?= base_url('bookings') ?>" style="color:#2563eb; font-weight:600; font-size:0.86rem;">&larr; Kembali ke Daftar Pesanan</a>
     </div>
 
-    <div style="display:grid; grid-template-columns:1.1fr 0.9fr; gap:22px; align-items:start;">
+    <div class="split-layout">
         <div class="shadcn-card" style="padding:24px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
                 <div>
@@ -86,7 +86,7 @@
                 </script>
             <?php else: ?>
                 <p style="font-size:0.83rem; color:#475569; margin:0 0 14px;">
-                    Mode <strong>Midtrans Sandbox Simulator</strong> aktif (karena `.env` memakai key placeholder demo). Aksi di bawah mengirim notifikasi resmi beserta <strong>SHA-512 Signature</strong> ke webhook <code>/payment/midtrans/callback</code>.
+                    Mode <strong>Midtrans Sandbox Simulator</strong> aktif (karena <code>.env</code> memakai key placeholder demo). Aksi di bawah mengirim notifikasi resmi beserta <strong>SHA-512 Signature</strong> ke webhook <code>/payment/midtrans/callback</code>.
                 </p>
 
                 <form method="post" action="<?= base_url('bookings/simulate-pay/' . $booking['booking_code']) ?>">

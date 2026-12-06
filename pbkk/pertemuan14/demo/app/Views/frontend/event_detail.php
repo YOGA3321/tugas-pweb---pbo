@@ -6,7 +6,7 @@
         <a href="<?= base_url('/') ?>" style="color:#2563eb; font-weight:600;">&larr; Kembali ke Katalog Event</a>
     </div>
 
-    <div style="display:grid; grid-template-columns:1.25fr 0.9fr; gap:24px; align-items:start;">
+    <div class="split-layout">
         <div class="shadcn-card" style="padding:26px;">
             <span class="shadcn-badge badge-neutral" style="margin-bottom:10px;"><?= esc($event['category_name']) ?></span>
             <h1 style="margin:0 0 12px; font-size:1.75rem; color:#0f172a; line-height:1.25;"><?= esc($event['event_name']) ?></h1>

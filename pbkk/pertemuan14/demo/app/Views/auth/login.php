@@ -1,8 +1,8 @@
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('content') ?>
-<div class="sf-container" style="padding:36px 20px; max-width:920px;">
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px; align-items:start;">
+<div class="sf-container sf-container-narrow" style="padding-top:36px; padding-bottom:44px;">
+    <div class="split-layout-even">
         <div class="shadcn-card" style="padding:26px;">
             <h1 style="margin:0 0 6px; font-size:1.45rem;">Masuk ke TIKETIN</h1>
             <p style="margin:0 0 18px; font-size:0.86rem; color:#64748b;">Akses Storefront Customer, shadcn Admin Console, atau Gate Officer.</p>

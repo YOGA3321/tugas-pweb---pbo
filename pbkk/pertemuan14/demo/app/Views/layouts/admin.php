@@ -14,7 +14,9 @@ $userName   = (string) session('user_name');
 $initials   = strtoupper(substr($userName !== '' ? $userName : 'TK', 0, 2));
 ?>
 <div class="shadcn-shell">
-    <aside class="shadcn-sidebar">
+    <div class="shadcn-backdrop" id="sidebarBackdrop" onclick="toggleAdminSidebar(false)"></div>
+
+    <aside class="shadcn-sidebar" id="adminSidebar">
         <a href="<?= base_url('/') ?>" class="shadcn-brand">
             <div class="shadcn-logo-box">T</div>
             <div class="shadcn-brand-text">
@@ -23,9 +25,8 @@ $initials   = strtoupper(substr($userName !== '' ? $userName : 'TK', 0, 2));
             </div>
         </a>
 
-        <div class="shadcn-nav-group">Workspace</div>
-
         <?php if (in_array($role, ['admin', 'organizer'], true)): ?>
+            <div class="shadcn-nav-group">Workspace</div>
             <a href="<?= base_url('admin/dashboard') ?>" class="shadcn-nav-link <?= $activeMenu === 'dashboard' ? 'active' : '' ?>">
                 <span>Overview &amp; Sales</span>
             </a>
@@ -69,13 +70,14 @@ $initials   = strtoupper(substr($userName !== '' ? $userName : 'TK', 0, 2));
 
     <div class="shadcn-main">
         <header class="shadcn-topbar">
-            <div style="display:flex; align-items:center; gap:8px; font-size:0.84rem; color:#71717a;">
+            <div style="display:flex; align-items:center; gap:10px; font-size:0.84rem; color:#71717a;">
+                <button type="button" class="shadcn-menu-btn" aria-label="Toggle Menu" onclick="toggleAdminSidebar()">&#9776;</button>
                 <span>Console</span>
                 <span>/</span>
                 <strong style="color:#09090b;"><?= esc(ucfirst($activeMenu)) ?></strong>
             </div>
             <div style="display:flex; align-items:center; gap:10px;">
-                <span class="shadcn-badge badge-neutral">Midtrans Sandbox Ready</span>
+                <span class="shadcn-badge badge-neutral shadcn-topbar-pill-hide">Midtrans Sandbox Ready</span>
                 <span class="shadcn-badge badge-dark"><?= esc(strtoupper($role)) ?></span>
             </div>
         </header>
@@ -92,5 +94,15 @@ $initials   = strtoupper(substr($userName !== '' ? $userName : 'TK', 0, 2));
         </main>
     </div>
 </div>
+<script>
+function toggleAdminSidebar(forceState) {
+    var sidebar = document.getElementById('adminSidebar');
+    var backdrop = document.getElementById('sidebarBackdrop');
+    if (!sidebar || !backdrop) return;
+    var next = typeof forceState === 'boolean' ? forceState : !sidebar.classList.contains('open');
+    sidebar.classList.toggle('open', next);
+    backdrop.classList.toggle('open', next);
+}
+</script>
 </body>
 </html>

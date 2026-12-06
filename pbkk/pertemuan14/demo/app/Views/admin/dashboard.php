@@ -62,10 +62,10 @@
                     <?php else: ?>
                         <?php foreach ($recentBookings as $b): ?>
                             <tr>
-                                <td class="mono"><?= esc($b['booking_code']) ?></td>
-                                <td><?= esc($b['customer_name']) ?></td>
-                                <td><?= esc(mb_strimwidth($b['event_name'], 0, 26, '...')) ?></td>
-                                <td>Rp <?= number_format((float) $b['total_amount'], 0, ',', '.') ?></td>
+                                <td class="mono nowrap"><?= esc($b['booking_code']) ?></td>
+                                <td class="nowrap"><?= esc($b['customer_name']) ?></td>
+                                <td><?= esc(mb_strimwidth($b['event_name'], 0, 34, '...')) ?></td>
+                                <td class="nowrap">Rp <?= number_format((float) $b['total_amount'], 0, ',', '.') ?></td>
                                 <td>
                                     <span class="shadcn-badge <?= $b['status'] === 'Paid' ? 'badge-paid' : ($b['status'] === 'Pending' ? 'badge-pending' : 'badge-danger') ?>">
                                         <?= esc($b['status']) ?>
