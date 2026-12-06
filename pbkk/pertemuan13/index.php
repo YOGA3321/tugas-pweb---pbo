@@ -61,7 +61,7 @@
                 <strong>Nama:</strong> Ageng Prayogo &bull; 
                 <strong>NRP:</strong> 5025241225 &bull; 
                 <strong>Teknologi:</strong> Laravel 13 (<code>laravel/framework v13.45.0</code>), PHP 8.5, Blade Template Engine &bull; 
-                <strong>Fokus:</strong> Instalasi via Composer, Struktur Direktori, Artisan CLI &amp; Routing Hello World
+                <strong>Fokus:</strong> Instalasi via Composer, Routing, Controller (<code>HaloController</code>), &amp; View Blade/HTML Polos
             </div>
 
             <div class="github-box">
@@ -77,7 +77,7 @@
             <!-- 1. Ringkasan -->
             <h2>1. Pendahuluan &amp; Pengenalan Laravel</h2>
             <p>
-                Pada Minggu ke-13 mata kuliah <strong>Pemrograman Berbasis Kerangka Kerja (PBKK)</strong>, dilakukan pengenalan framework PHP populer <strong>Laravel</strong> (versi <strong>13.45.0</strong>). Praktikum dimulai dengan instalasi project baru menggunakan <strong>Composer</strong>, pemeriksaan struktur direktori bawaan Laravel, menjalankan development server via <strong>Artisan CLI</strong>, serta membuat rute sederhana <em>Hello World</em> menggunakan <strong>Blade Template Engine</strong>.
+                Pada Minggu ke-13 mata kuliah <strong>Pemrograman Berbasis Kerangka Kerja (PBKK)</strong>, dilakukan pengenalan framework PHP populer <strong>Laravel</strong> (versi <strong>13.45.0</strong>). Praktikum dimulai dengan instalasi project baru menggunakan <strong>Composer</strong>, pemeriksaan struktur direktori bawaan Laravel, menjalankan development server via <strong>Artisan CLI</strong>, membuat rute sederhana <em>Hello World</em> (<code>/hello</code>), serta mengimplementasikan <strong>Controller</strong> (<code>HaloController</code>) pada rute <code>/halo</code> yang merender tampilan HTML biasa tanpa CSS (<code>halo.blade.php</code>).
             </p>
 
             <div class="code-summary-grid">
@@ -116,7 +116,8 @@
                 php artisan serve --port 8091<br><br>
                 <span class="prompt"># 5. Buka di browser:</span><br>
                 http://127.0.0.1:8091/       (Halaman Welcome Default)<br>
-                http://127.0.0.1:8091/hello  (Halaman Hello World Blade)
+                http://127.0.0.1:8091/hello  (Halaman Hello World Blade)<br>
+                http://127.0.0.1:8091/halo   (Controller HaloController &amp; HTML polos tanpa CSS)
             </div>
 
             <hr>
@@ -129,6 +130,7 @@
                 <button onclick="copyCode(this, 'codeRoutes13')">Copy Code</button>
                 <pre><code id="codeRoutes13">&lt;?php
 
+use App\Http\Controllers\HaloController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -140,10 +142,53 @@ Route::get('/hello', function () {
         'nama' =&gt; 'Ageng Prayogo',
         'nrp' =&gt; '5025241225',
     ]);
-});</code></pre>
+});
+
+Route::get('/halo', [HaloController::class, 'index']);</code></pre>
             </div>
 
-            <h3>B. File Blade View: <code>resources/views/hello.blade.php</code></h3>
+            <h3>B. Controller: <code>app/Http/Controllers/HaloController.php</code></h3>
+            <div class="code-block-container">
+                <button onclick="copyCode(this, 'codeCtrl13')">Copy Code</button>
+                <pre><code id="codeCtrl13">&lt;?php
+
+namespace App\Http\Controllers;
+
+class HaloController extends Controller
+{
+    public function index()
+    {
+        return view('halo', [
+            'nama' =&gt; 'Ageng Prayogo',
+            'nrp' =&gt; '5025241225',
+        ]);
+    }
+}</code></pre>
+            </div>
+
+            <h3>C. View HTML Polos Tanpa CSS: <code>resources/views/halo.blade.php</code></h3>
+            <div class="code-block-container">
+                <button onclick="copyCode(this, 'codeHalo13')">Copy Code</button>
+                <pre><code id="codeHalo13">&lt;!DOCTYPE html&gt;
+&lt;html lang="id"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;title&gt;Halaman Halo - Laravel&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1&gt;Halo!&lt;/h1&gt;
+    &lt;p&gt;Ini adalah halaman halo dari Laravel menggunakan Controller dan HTML biasa tanpa CSS.&lt;/p&gt;
+    &lt;ul&gt;
+        &lt;li&gt;Nama: {{ $nama }}&lt;/li&gt;
+        &lt;li&gt;NRP: {{ $nrp }}&lt;/li&gt;
+        &lt;li&gt;Versi Laravel: {{ app()-&gt;version() }}&lt;/li&gt;
+    &lt;/ul&gt;
+    &lt;p&gt;&lt;a href="/"&gt;Kembali ke Welcome&lt;/a&gt;&lt;/p&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+            </div>
+
+            <h3>D. File Blade View Hello World: <code>resources/views/hello.blade.php</code></h3>
             <div class="code-block-container">
                 <button onclick="copyCode(this, 'codeView13')">Copy Code</button>
                 <pre><code id="codeView13">&lt;!DOCTYPE html&gt;
@@ -272,6 +317,13 @@ Route::get('/hello', function () {
                         <td>View <code>hello.blade.php</code> menampilkan teks Hello World, Nama, NRP, versi Laravel &amp; PHP (HTTP 200).</td>
                         <td><span class="status-badge-ok">&#10003; Berhasil</span></td>
                     </tr>
+                    <tr>
+                        <td>4</td>
+                        <td>Controller <code>HaloController</code> &amp; HTML Polos</td>
+                        <td><code>GET /halo</code></td>
+                        <td><code>HaloController@index</code> merender <code>halo.blade.php</code> sebagai halaman HTML standar tanpa CSS (HTTP 200).</td>
+                        <td><span class="status-badge-ok">&#10003; Berhasil</span></td>
+                    </tr>
                 </tbody>
             </table>
 
@@ -290,6 +342,11 @@ Route::get('/hello', function () {
                 <div class="screenshot-frame">
                     <img src="../../img/pbkk-m13-hello.png" alt="Halaman Hello World Laravel Blade" onclick="openModal(this)">
                     <p class="caption">Gambar 2: Halaman rute /hello menggunakan Blade Template Engine (hello.blade.php).</p>
+                </div>
+
+                <div class="screenshot-frame">
+                    <img src="../../img/pbkk-m13-halo.png" alt="Halaman Halo Controller HTML Tanpa CSS" onclick="openModal(this)">
+                    <p class="caption">Gambar 3: Halaman rute /halo melalui HaloController@index menggunakan HTML standar polos tanpa CSS.</p>
                 </div>
             </div>
 

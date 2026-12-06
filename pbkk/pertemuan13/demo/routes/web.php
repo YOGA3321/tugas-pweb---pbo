@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\HaloController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -12,3 +13,5 @@ Route::get('/hello', function () {
         'nrp' => '5025241225',
     ]);
 });
+
+Route::get('/halo', [HaloController::class, 'index']);
