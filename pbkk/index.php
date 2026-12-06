@@ -153,6 +153,13 @@
                 <p>Panel Admin Terminal bergaya sidebar kiri, Dashboard inventaris, CRUD Kategori berelasi FK, dan CRUD Produk + Upload Gambar di ShopEase.</p>
             </a>
 
+            <a href="pertemuan13/" class="tugas-card">
+                <span class="badge-status" style="background: rgba(16, 185, 129, 0.15); color: #059669;">Tersedia</span>
+                <div class="card-icon">🚀</div>
+                <h2>Tugas Pertemuan 13: Instalasi &amp; Hello World (Laravel 13)</h2>
+                <p>Instalasi framework Laravel 13 via Composer, Artisan CLI, serta implementasi routing dan Blade view sederhana Hello World.</p>
+            </a>
+
             <!-- <div class="tugas-card" style="cursor: default;">
                 <span class="badge-status">Mendatang</span>
                 <div class="card-icon">🎯</div>
