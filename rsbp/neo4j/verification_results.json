@@ -1,0 +1,1000 @@
+{
+  "gds_plugin_installed": false,
+  "louvain_modularity": 0.4944,
+  "louvain_community_count": 9,
+  "topology": {
+    "latency_ms": 17.98,
+    "row_count": 1,
+    "rows": [
+      {
+        "Total_Nodes": 1406,
+        "Total_Edges": 9445,
+        "Total_IS_A_Edges": 1346,
+        "Average_Out_Degree": 6.72,
+        "Average_Total_Degree": 13.44,
+        "Graph_Density": 0.004781,
+        "Inheritance_Richness": 22.43,
+        "Relationship_Richness": 0.8575
+      }
+    ]
+  },
+  "node_counts": {
+    "latency_ms": 9.67,
+    "row_count": 7,
+    "rows": [
+      {
+        "Label": "Makanan",
+        "Jumlah": 1346
+      },
+      {
+        "Label": "Bahan",
+        "Jumlah": 21
+      },
+      {
+        "Label": "KategoriPangan",
+        "Jumlah": 13
+      },
+      {
+        "Label": "ZatGizi",
+        "Jumlah": 8
+      },
+      {
+        "Label": "ProfilGizi",
+        "Jumlah": 8
+      },
+      {
+        "Label": "KondisiKhusus",
+        "Jumlah": 6
+      },
+      {
+        "Label": "TujuanGizi",
+        "Jumlah": 4
+      }
+    ]
+  },
+  "rel_counts": {
+    "latency_ms": 12.55,
+    "row_count": 8,
+    "rows": [
+      {
+        "Relasi": "MENGANDUNG",
+        "Jumlah": 3065
+      },
+      {
+        "Relasi": "MEMILIKI_PROFIL",
+        "Jumlah": 2726
+      },
+      {
+        "Relasi": "MELARANG",
+        "Jumlah": 1790
+      },
+      {
+        "Relasi": "IS_A",
+        "Jumlah": 1346
+      },
+      {
+        "Relasi": "MEREKOMENDASIKAN",
+        "Jumlah": 502
+      },
+      {
+        "Relasi": "MENDUKUNG",
+        "Jumlah": 13
+      },
+      {
+        "Relasi": "MENGHAMBAT_PENYERAPAN",
+        "Jumlah": 2
+      },
+      {
+        "Relasi": "MENINGKATKAN_PENYERAPAN",
+        "Jumlah": 1
+      }
+    ]
+  },
+  "CQ1_Weight_Gain_Intoleransi_Laktosa": {
+    "latency_ms": 49.46,
+    "row_count": 10,
+    "rows": [
+      {
+        "ID": 826,
+        "Rekomendasi_Menu": "Lamtoro var. gung tanpa kulit",
+        "Kategori_Pangan": "Lauk Nabati",
+        "Kalori_kkal": 367.0,
+        "Protein_g": 46.4,
+        "Jalur_Penalaran_Profil": [
+          "Tinggi Karbohidrat Kompleks",
+          "Padat Energi",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.435
+      },
+      {
+        "ID": 187,
+        "Rekomendasi_Menu": "Bungkil Kacang Tanah",
+        "Kategori_Pangan": "Lauk Nabati",
+        "Kalori_kkal": 336.0,
+        "Protein_g": 37.4,
+        "Jalur_Penalaran_Profil": [
+          "Tinggi Karbohidrat Kompleks",
+          "Padat Energi",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.435
+      },
+      {
+        "ID": 591,
+        "Rekomendasi_Menu": "Kacang belimbing (kecipir) kering",
+        "Kategori_Pangan": "Lauk Nabati",
+        "Kalori_kkal": 400.0,
+        "Protein_g": 34.4,
+        "Jalur_Penalaran_Profil": [
+          "Tinggi Karbohidrat Kompleks",
+          "Padat Energi",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.435
+      },
+      {
+        "ID": 1058,
+        "Rekomendasi_Menu": "Saga biji tanpa kulit",
+        "Kategori_Pangan": "Lauk Nabati",
+        "Kalori_kkal": 449.0,
+        "Protein_g": 30.6,
+        "Jalur_Penalaran_Profil": [
+          "Tinggi Karbohidrat Kompleks",
+          "Padat Energi",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.435
+      },
+      {
+        "ID": 590,
+        "Rekomendasi_Menu": "Kacang babi kering",
+        "Kategori_Pangan": "Lauk Nabati",
+        "Kalori_kkal": 341.0,
+        "Protein_g": 30.4,
+        "Jalur_Penalaran_Profil": [
+          "Tinggi Karbohidrat Kompleks",
+          "Padat Energi",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.435
+      },
+      {
+        "ID": 616,
+        "Rekomendasi_Menu": "Kacang Kedelai basah",
+        "Kategori_Pangan": "Lauk Nabati",
+        "Kalori_kkal": 286.0,
+        "Protein_g": 30.2,
+        "Jalur_Penalaran_Profil": [
+          "Tinggi Karbohidrat Kompleks",
+          "Padat Energi",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.435
+      },
+      {
+        "ID": 621,
+        "Rekomendasi_Menu": "Kacang kedelai segar",
+        "Kategori_Pangan": "Lauk Nabati",
+        "Kalori_kkal": 286.0,
+        "Protein_g": 30.2,
+        "Jalur_Penalaran_Profil": [
+          "Tinggi Karbohidrat Kompleks",
+          "Padat Energi",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.435
+      },
+      {
+        "ID": 186,
+        "Rekomendasi_Menu": "Bungkil Biji Karet",
+        "Kategori_Pangan": "Lauk Nabati",
+        "Kalori_kkal": 333.0,
+        "Protein_g": 29.3,
+        "Jalur_Penalaran_Profil": [
+          "Tinggi Karbohidrat Kompleks",
+          "Padat Energi",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.435
+      },
+      {
+        "ID": 8,
+        "Rekomendasi_Menu": "Ampas Tahu",
+        "Kategori_Pangan": "Lauk Nabati",
+        "Kalori_kkal": 414.0,
+        "Protein_g": 26.6,
+        "Jalur_Penalaran_Profil": [
+          "Tinggi Karbohidrat Kompleks",
+          "Padat Energi",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.435
+      },
+      {
+        "ID": 599,
+        "Rekomendasi_Menu": "Kacang Endel biji",
+        "Kategori_Pangan": "Lauk Nabati",
+        "Kalori_kkal": 331.0,
+        "Protein_g": 25.0,
+        "Jalur_Penalaran_Profil": [
+          "Tinggi Karbohidrat Kompleks",
+          "Padat Energi",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.435
+      }
+    ]
+  },
+  "CQ1b_Weight_Loss_Diabetes_Hipertensi": {
+    "latency_ms": 25.48,
+    "row_count": 10,
+    "rows": [
+      {
+        "ID": 450,
+        "Rekomendasi_Menu": "Ikan Gabus segar",
+        "Kategori_Pangan": "Ikan & Seafood",
+        "Kalori_kkal": 74.0,
+        "Protein_g": 25.2,
+        "Lemak_g": 1.7,
+        "Karbohidrat_g": 0.0,
+        "Jalur_Penalaran_Profil": [
+          "Rendah Lemak",
+          "Rendah Kalori",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.48
+      },
+      {
+        "ID": 462,
+        "Rekomendasi_Menu": "Ikan Kembung",
+        "Kategori_Pangan": "Ikan & Seafood",
+        "Kalori_kkal": 103.0,
+        "Protein_g": 22.0,
+        "Lemak_g": 1.0,
+        "Karbohidrat_g": 0.0,
+        "Jalur_Penalaran_Profil": [
+          "Rendah Lemak",
+          "Rendah Kalori",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.48
+      },
+      {
+        "ID": 465,
+        "Rekomendasi_Menu": "Ikan Layang",
+        "Kategori_Pangan": "Ikan & Seafood",
+        "Kalori_kkal": 109.0,
+        "Protein_g": 22.0,
+        "Lemak_g": 1.7,
+        "Karbohidrat_g": 0.0,
+        "Jalur_Penalaran_Profil": [
+          "Rendah Lemak",
+          "Rendah Kalori",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.48
+      },
+      {
+        "ID": 1087,
+        "Rekomendasi_Menu": "Sapi dideh/darah",
+        "Kategori_Pangan": "Jeroan",
+        "Kalori_kkal": 98.0,
+        "Protein_g": 21.9,
+        "Lemak_g": 1.1,
+        "Karbohidrat_g": 0.0,
+        "Jalur_Penalaran_Profil": [
+          "Rendah Lemak",
+          "Rendah Kalori",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.48
+      },
+      {
+        "ID": 323,
+        "Rekomendasi_Menu": "Dideh darah sapi",
+        "Kategori_Pangan": "Jeroan",
+        "Kalori_kkal": 104.0,
+        "Protein_g": 21.9,
+        "Lemak_g": 1.1,
+        "Karbohidrat_g": 0.0,
+        "Jalur_Penalaran_Profil": [
+          "Rendah Lemak",
+          "Rendah Kalori",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.48
+      },
+      {
+        "ID": 1327,
+        "Rekomendasi_Menu": "Udang segar",
+        "Kategori_Pangan": "Ikan & Seafood",
+        "Kalori_kkal": 91.0,
+        "Protein_g": 21.0,
+        "Lemak_g": 0.2,
+        "Karbohidrat_g": 0.1,
+        "Jalur_Penalaran_Profil": [
+          "Rendah Lemak",
+          "Rendah Kalori",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.48
+      },
+      {
+        "ID": 472,
+        "Rekomendasi_Menu": "Ikan malalugis segar",
+        "Kategori_Pangan": "Ikan & Seafood",
+        "Kalori_kkal": 99.0,
+        "Protein_g": 20.6,
+        "Lemak_g": 1.4,
+        "Karbohidrat_g": 0.9,
+        "Jalur_Penalaran_Profil": [
+          "Rendah Lemak",
+          "Rendah Kalori",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.48
+      },
+      {
+        "ID": 467,
+        "Rekomendasi_Menu": "Ikan lehoma segar",
+        "Kategori_Pangan": "Ikan & Seafood",
+        "Kalori_kkal": 90.0,
+        "Protein_g": 20.4,
+        "Lemak_g": 0.9,
+        "Karbohidrat_g": 0.0,
+        "Jalur_Penalaran_Profil": [
+          "Rendah Lemak",
+          "Rendah Kalori",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.48
+      },
+      {
+        "ID": 456,
+        "Rekomendasi_Menu": "Ikan kakap segar",
+        "Kategori_Pangan": "Ikan & Seafood",
+        "Kalori_kkal": 92.0,
+        "Protein_g": 20.0,
+        "Lemak_g": 0.7,
+        "Karbohidrat_g": 0.0,
+        "Jalur_Penalaran_Profil": [
+          "Rendah Lemak",
+          "Rendah Kalori",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.48
+      },
+      {
+        "ID": 665,
+        "Rekomendasi_Menu": "Kakap",
+        "Kategori_Pangan": "Ikan & Seafood",
+        "Kalori_kkal": 92.0,
+        "Protein_g": 20.0,
+        "Lemak_g": 0.7,
+        "Karbohidrat_g": 0.0,
+        "Jalur_Penalaran_Profil": [
+          "Rendah Lemak",
+          "Rendah Kalori",
+          "Tinggi Protein"
+        ],
+        "Skor_Kesesuaian": 2.48
+      }
+    ]
+  },
+  "CQ2_Inheritance_And_Exception_Handling": {
+    "latency_ms": 44.32,
+    "row_count": 38,
+    "rows": [
+      {
+        "ID": 31,
+        "Nama_Pangan": "Ayam  goreng Kentuckysayap",
+        "Kategori_Pangan": "Unggas",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [
+          "Susu"
+        ],
+        "Keputusan_Penalaran": "DIBLOKIR (Multi-Hop Resep Bahan)"
+      },
+      {
+        "ID": 38,
+        "Nama_Pangan": "Ayam goreng Kentucky paha",
+        "Kategori_Pangan": "Unggas",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [
+          "Susu"
+        ],
+        "Keputusan_Penalaran": "DIBLOKIR (Multi-Hop Resep Bahan)"
+      },
+      {
+        "ID": 34,
+        "Nama_Pangan": "Ayam goreng church texa sayap",
+        "Kategori_Pangan": "Unggas",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [
+          "Susu"
+        ],
+        "Keputusan_Penalaran": "DIBLOKIR (Multi-Hop Resep Bahan)"
+      },
+      {
+        "ID": 35,
+        "Nama_Pangan": "Ayam goreng church texas dada",
+        "Kategori_Pangan": "Unggas",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [
+          "Susu"
+        ],
+        "Keputusan_Penalaran": "DIBLOKIR (Multi-Hop Resep Bahan)"
+      },
+      {
+        "ID": 37,
+        "Nama_Pangan": "Ayam goreng kentucky dada",
+        "Kategori_Pangan": "Unggas",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [
+          "Susu"
+        ],
+        "Keputusan_Penalaran": "DIBLOKIR (Multi-Hop Resep Bahan)"
+      },
+      {
+        "ID": 43,
+        "Nama_Pangan": "Ayam goreng pioneer dada",
+        "Kategori_Pangan": "Unggas",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [
+          "Susu"
+        ],
+        "Keputusan_Penalaran": "DIBLOKIR (Multi-Hop Resep Bahan)"
+      },
+      {
+        "ID": 91,
+        "Nama_Pangan": "Beef burger",
+        "Kategori_Pangan": "Daging Merah & Olahan",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [
+          "Keju"
+        ],
+        "Keputusan_Penalaran": "DIBLOKIR (Multi-Hop Resep Bahan)"
+      },
+      {
+        "ID": 808,
+        "Nama_Pangan": "Kue sus",
+        "Kategori_Pangan": "Camilan, Kue & Gorengan",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [
+          "Susu"
+        ],
+        "Keputusan_Penalaran": "DIBLOKIR (Multi-Hop Resep Bahan)"
+      },
+      {
+        "ID": 876,
+        "Nama_Pangan": "Martabak  manis",
+        "Kategori_Pangan": "Camilan, Kue & Gorengan",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [
+          "Keju",
+          "Susu"
+        ],
+        "Keputusan_Penalaran": "DIBLOKIR (Multi-Hop Resep Bahan)"
+      },
+      {
+        "ID": 1154,
+        "Nama_Pangan": "Soto betawi masakan",
+        "Kategori_Pangan": "Daging Merah & Olahan",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [
+          "Susu"
+        ],
+        "Keputusan_Penalaran": "DIBLOKIR (Multi-Hop Resep Bahan)"
+      },
+      {
+        "ID": 350,
+        "Nama_Pangan": "Es krim",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [
+          "Susu"
+        ],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 405,
+        "Nama_Pangan": "Hangop",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 697,
+        "Nama_Pangan": "Keju",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 716,
+        "Nama_Pangan": "Kepala Susu (Krim)",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 817,
+        "Nama_Pangan": "Kwark (Quark)",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 886,
+        "Nama_Pangan": "Mentega",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 1172,
+        "Nama_Pangan": "Susu Kambing",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 1174,
+        "Nama_Pangan": "Susu Kental Manis",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 1175,
+        "Nama_Pangan": "Susu Kental Tak Manis",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 1176,
+        "Nama_Pangan": "Susu Kerbau",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 1177,
+        "Nama_Pangan": "Susu Sapi",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 1178,
+        "Nama_Pangan": "Susu Skim (tak berlemak)",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 1170,
+        "Nama_Pangan": "Susu asam untuk bayi bubuk",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 1171,
+        "Nama_Pangan": "Susu bubuk",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 1179,
+        "Nama_Pangan": "Susu skim bubuk",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 1180,
+        "Nama_Pangan": "Susu skim segar",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 1267,
+        "Nama_Pangan": "Tepung Susu",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 1268,
+        "Nama_Pangan": "Tepung Susu Asam untuk bayi",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 1269,
+        "Nama_Pangan": "Tepung Susu Skim",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 1346,
+        "Nama_Pangan": "Yoghurt",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": false,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "DIBLOKIR (Pewarisan Kategori IS_A)"
+      },
+      {
+        "ID": 164,
+        "Nama_Pangan": "Buah Mentega (bisbul)",
+        "Kategori_Pangan": "Buah-buahan",
+        "Bebas_Laktosa_Exception": true,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "LOLOS (Exception Handling)"
+      },
+      {
+        "ID": 351,
+        "Nama_Pangan": "Es Krim (Coconut milk)",
+        "Kategori_Pangan": "Olahan Susu",
+        "Bebas_Laktosa_Exception": true,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "LOLOS (Exception Handling)"
+      },
+      {
+        "ID": 626,
+        "Nama_Pangan": "Kacang mentega kering",
+        "Kategori_Pangan": "Lauk Nabati",
+        "Bebas_Laktosa_Exception": true,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "LOLOS (Exception Handling)"
+      },
+      {
+        "ID": 698,
+        "Nama_Pangan": "Keju Kacang Tanah",
+        "Kategori_Pangan": "Lauk Nabati",
+        "Bebas_Laktosa_Exception": true,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "LOLOS (Exception Handling)"
+      },
+      {
+        "ID": 1014,
+        "Nama_Pangan": "Pisang Raja Sere (Susu)",
+        "Kategori_Pangan": "Buah-buahan",
+        "Bebas_Laktosa_Exception": true,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "LOLOS (Exception Handling)"
+      },
+      {
+        "ID": 1098,
+        "Nama_Pangan": "Sari Kedelai bubuk",
+        "Kategori_Pangan": "Minuman",
+        "Bebas_Laktosa_Exception": true,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "LOLOS (Exception Handling)"
+      },
+      {
+        "ID": 1173,
+        "Nama_Pangan": "Susu Kedelai",
+        "Kategori_Pangan": "Minuman",
+        "Bebas_Laktosa_Exception": true,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "LOLOS (Exception Handling)"
+      },
+      {
+        "ID": 1181,
+        "Nama_Pangan": "Susupan",
+        "Kategori_Pangan": "Sayuran",
+        "Bebas_Laktosa_Exception": true,
+        "Bahan_Terdeteksi": [],
+        "Keputusan_Penalaran": "LOLOS (Exception Handling)"
+      }
+    ]
+  },
+  "CQ3_Sinergi_VitC_Fe": {
+    "latency_ms": 830.89,
+    "row_count": 10,
+    "rows": [
+      {
+        "Sumber_Zat_Besi": "Oncom Kedele",
+        "Kategori_Fe": "Lauk Nabati",
+        "Fe_mg_per_100g": 27.0,
+        "Pangan_Sinergi_VitC": "Daun singkong ambon segar",
+        "Kategori_VitC": "Sayuran",
+        "VitC_mg_per_100g": 220.0,
+        "Penjelasan_Sinergi": "Mereduksi Fe3+ (ferri) menjadi Fe2+ (ferro) yang jauh lebih mudah diserap usus halus"
+      },
+      {
+        "Sumber_Zat_Besi": "Oncom",
+        "Kategori_Fe": "Lauk Nabati",
+        "Fe_mg_per_100g": 27.0,
+        "Pangan_Sinergi_VitC": "Daun singkong ambon segar",
+        "Kategori_VitC": "Sayuran",
+        "VitC_mg_per_100g": 220.0,
+        "Penjelasan_Sinergi": "Mereduksi Fe3+ (ferri) menjadi Fe2+ (ferro) yang jauh lebih mudah diserap usus halus"
+      },
+      {
+        "Sumber_Zat_Besi": "Lamtoro var. gung tanpa kulit",
+        "Kategori_Fe": "Lauk Nabati",
+        "Fe_mg_per_100g": 23.3,
+        "Pangan_Sinergi_VitC": "Daun singkong ambon segar",
+        "Kategori_VitC": "Sayuran",
+        "VitC_mg_per_100g": 220.0,
+        "Penjelasan_Sinergi": "Mereduksi Fe3+ (ferri) menjadi Fe2+ (ferro) yang jauh lebih mudah diserap usus halus"
+      },
+      {
+        "Sumber_Zat_Besi": "Ikan calo/ peda mentah",
+        "Kategori_Fe": "Ikan & Seafood",
+        "Fe_mg_per_100g": 22.6,
+        "Pangan_Sinergi_VitC": "Daun singkong ambon segar",
+        "Kategori_VitC": "Sayuran",
+        "VitC_mg_per_100g": 220.0,
+        "Penjelasan_Sinergi": "Mereduksi Fe3+ (ferri) menjadi Fe2+ (ferro) yang jauh lebih mudah diserap usus halus"
+      },
+      {
+        "Sumber_Zat_Besi": "Ikan Teri tepung",
+        "Kategori_Fe": "Ikan & Seafood",
+        "Fe_mg_per_100g": 18.6,
+        "Pangan_Sinergi_VitC": "Daun singkong ambon segar",
+        "Kategori_VitC": "Sayuran",
+        "VitC_mg_per_100g": 220.0,
+        "Penjelasan_Sinergi": "Mereduksi Fe3+ (ferri) menjadi Fe2+ (ferro) yang jauh lebih mudah diserap usus halus"
+      },
+      {
+        "Sumber_Zat_Besi": "Babi hati segar",
+        "Kategori_Fe": "Jeroan",
+        "Fe_mg_per_100g": 18.0,
+        "Pangan_Sinergi_VitC": "Daun singkong ambon segar",
+        "Kategori_VitC": "Sayuran",
+        "VitC_mg_per_100g": 220.0,
+        "Penjelasan_Sinergi": "Mereduksi Fe3+ (ferri) menjadi Fe2+ (ferro) yang jauh lebih mudah diserap usus halus"
+      },
+      {
+        "Sumber_Zat_Besi": "Gatot",
+        "Kategori_Fe": "Makanan Pokok & Olahan Tepung",
+        "Fe_mg_per_100g": 17.1,
+        "Pangan_Sinergi_VitC": "Daun singkong ambon segar",
+        "Kategori_VitC": "Sayuran",
+        "VitC_mg_per_100g": 220.0,
+        "Penjelasan_Sinergi": "Mereduksi Fe3+ (ferri) menjadi Fe2+ (ferro) yang jauh lebih mudah diserap usus halus"
+      },
+      {
+        "Sumber_Zat_Besi": "Koya mirasa",
+        "Kategori_Fe": "Camilan, Kue & Gorengan",
+        "Fe_mg_per_100g": 17.0,
+        "Pangan_Sinergi_VitC": "Daun singkong ambon segar",
+        "Kategori_VitC": "Sayuran",
+        "VitC_mg_per_100g": 220.0,
+        "Penjelasan_Sinergi": "Mereduksi Fe3+ (ferri) menjadi Fe2+ (ferro) yang jauh lebih mudah diserap usus halus"
+      },
+      {
+        "Sumber_Zat_Besi": "Tepung Ikan",
+        "Kategori_Fe": "Ikan & Seafood",
+        "Fe_mg_per_100g": 16.6,
+        "Pangan_Sinergi_VitC": "Daun singkong ambon segar",
+        "Kategori_VitC": "Sayuran",
+        "VitC_mg_per_100g": 220.0,
+        "Penjelasan_Sinergi": "Mereduksi Fe3+ (ferri) menjadi Fe2+ (ferro) yang jauh lebih mudah diserap usus halus"
+      },
+      {
+        "Sumber_Zat_Besi": "Ikan tepung mentah",
+        "Kategori_Fe": "Ikan & Seafood",
+        "Fe_mg_per_100g": 16.6,
+        "Pangan_Sinergi_VitC": "Daun singkong ambon segar",
+        "Kategori_VitC": "Sayuran",
+        "VitC_mg_per_100g": 220.0,
+        "Penjelasan_Sinergi": "Mereduksi Fe3+ (ferri) menjadi Fe2+ (ferro) yang jauh lebih mudah diserap usus halus"
+      }
+    ]
+  },
+  "CQ3b_Inhibitor_Tanin_Fe": {
+    "latency_ms": 5.11,
+    "row_count": 5,
+    "rows": [
+      {
+        "ID": 773,
+        "Minuman_Inhibitor": "Kopi bagian yang larut",
+        "Senyawa_Penghambat": "Tanin / Kafein",
+        "Peringatan_Klinis": "Polifenol tanin pada teh/kopi membentuk kompleks tidak larut dengan zat besi non-heme"
+      },
+      {
+        "ID": 774,
+        "Minuman_Inhibitor": "Kopi bubuk instant",
+        "Senyawa_Penghambat": "Tanin / Kafein",
+        "Peringatan_Klinis": "Polifenol tanin pada teh/kopi membentuk kompleks tidak larut dengan zat besi non-heme"
+      },
+      {
+        "ID": 1209,
+        "Minuman_Inhibitor": "Teh",
+        "Senyawa_Penghambat": "Tanin / Kafein",
+        "Peringatan_Klinis": "Polifenol tanin pada teh/kopi membentuk kompleks tidak larut dengan zat besi non-heme"
+      },
+      {
+        "ID": 1210,
+        "Minuman_Inhibitor": "Teh hijau daun kering",
+        "Senyawa_Penghambat": "Tanin / Kafein",
+        "Peringatan_Klinis": "Polifenol tanin pada teh/kopi membentuk kompleks tidak larut dengan zat besi non-heme"
+      },
+      {
+        "ID": 1211,
+        "Minuman_Inhibitor": "Teh melati daun kering",
+        "Senyawa_Penghambat": "Tanin / Kafein",
+        "Peringatan_Klinis": "Polifenol tanin pada teh/kopi membentuk kompleks tidak larut dengan zat besi non-heme"
+      }
+    ]
+  },
+  "CQ4_Substitusi_Louvain_Keju": {
+    "latency_ms": 13.32,
+    "row_count": 10,
+    "rows": [
+      {
+        "Pangan_Diblokir": "Keju",
+        "Kluster_Louvain": 6,
+        "Alternatif_Aman": "Ikan kayu kering",
+        "Kategori_Alternatif": "Ikan & Seafood",
+        "Protein_g": 70.7,
+        "Kalori_kkal": 302.0,
+        "Lemak_g": 1.9
+      },
+      {
+        "Pangan_Diblokir": "Keju",
+        "Kluster_Louvain": 6,
+        "Alternatif_Aman": "Ikan Teri Kering tawar",
+        "Kategori_Alternatif": "Ikan & Seafood",
+        "Protein_g": 68.7,
+        "Kalori_kkal": 331.0,
+        "Lemak_g": 4.2
+      },
+      {
+        "Pangan_Diblokir": "Keju",
+        "Kluster_Louvain": 6,
+        "Alternatif_Aman": "Tepung Ikan",
+        "Kategori_Alternatif": "Ikan & Seafood",
+        "Protein_g": 60.1,
+        "Kalori_kkal": 316.0,
+        "Lemak_g": 6.5
+      },
+      {
+        "Pangan_Diblokir": "Keju",
+        "Kluster_Louvain": 6,
+        "Alternatif_Aman": "Ikan tepung mentah",
+        "Kategori_Alternatif": "Ikan & Seafood",
+        "Protein_g": 60.1,
+        "Kalori_kkal": 316.0,
+        "Lemak_g": 6.5
+      },
+      {
+        "Pangan_Diblokir": "Keju",
+        "Kluster_Louvain": 6,
+        "Alternatif_Aman": "Ikan Teri bubuk",
+        "Kategori_Alternatif": "Ikan & Seafood",
+        "Protein_g": 60.0,
+        "Kalori_kkal": 277.0,
+        "Lemak_g": 2.3
+      },
+      {
+        "Pangan_Diblokir": "Keju",
+        "Kluster_Louvain": 6,
+        "Alternatif_Aman": "Ikan Gabus kering",
+        "Kategori_Alternatif": "Ikan & Seafood",
+        "Protein_g": 58.0,
+        "Kalori_kkal": 292.0,
+        "Lemak_g": 4.0
+      },
+      {
+        "Pangan_Diblokir": "Keju",
+        "Kluster_Louvain": 6,
+        "Alternatif_Aman": "Menjangan daging dendeng mentah",
+        "Kategori_Alternatif": "Daging Merah & Olahan",
+        "Protein_g": 55.8,
+        "Kalori_kkal": 322.0,
+        "Lemak_g": 2.0
+      },
+      {
+        "Pangan_Diblokir": "Keju",
+        "Kluster_Louvain": 6,
+        "Alternatif_Aman": "Buaya daging dendeng mentah",
+        "Kategori_Alternatif": "Daging Merah & Olahan",
+        "Protein_g": 49.6,
+        "Kalori_kkal": 365.0,
+        "Lemak_g": 4.8
+      },
+      {
+        "Pangan_Diblokir": "Keju",
+        "Kluster_Louvain": 6,
+        "Alternatif_Aman": "Ikan Teri tepung",
+        "Kategori_Alternatif": "Ikan & Seafood",
+        "Protein_g": 48.8,
+        "Kalori_kkal": 347.0,
+        "Lemak_g": 6.4
+      },
+      {
+        "Pangan_Diblokir": "Keju",
+        "Kluster_Louvain": 6,
+        "Alternatif_Aman": "Ikan hiu kering",
+        "Kategori_Alternatif": "Ikan & Seafood",
+        "Protein_g": 46.3,
+        "Kalori_kkal": 298.0,
+        "Lemak_g": 3.6
+      }
+    ]
+  },
+  "CQ5_PageRank_ProfilGizi": {
+    "latency_ms": 14.39,
+    "row_count": 8,
+    "rows": [
+      {
+        "Simpul_ProfilGizi": "Rendah Lemak",
+        "Jumlah_Makanan_Terhubung": 769,
+        "Jumlah_Tujuan_Didukung": 2,
+        "Skor_PageRank": 0.05655
+      },
+      {
+        "Simpul_ProfilGizi": "Rendah Kalori",
+        "Jumlah_Makanan_Terhubung": 539,
+        "Jumlah_Tujuan_Didukung": 1,
+        "Skor_PageRank": 0.039593
+      },
+      {
+        "Simpul_ProfilGizi": "Kaya Zat Besi",
+        "Jumlah_Makanan_Terhubung": 403,
+        "Jumlah_Tujuan_Didukung": 2,
+        "Skor_PageRank": 0.024471
+      },
+      {
+        "Simpul_ProfilGizi": "Tinggi Protein",
+        "Jumlah_Makanan_Terhubung": 332,
+        "Jumlah_Tujuan_Didukung": 3,
+        "Skor_PageRank": 0.020353
+      },
+      {
+        "Simpul_ProfilGizi": "Padat Energi",
+        "Jumlah_Makanan_Terhubung": 278,
+        "Jumlah_Tujuan_Didukung": 1,
+        "Skor_PageRank": 0.017514
+      },
+      {
+        "Simpul_ProfilGizi": "Tinggi Karbohidrat Kompleks",
+        "Jumlah_Makanan_Terhubung": 198,
+        "Jumlah_Tujuan_Didukung": 2,
+        "Skor_PageRank": 0.014675
+      },
+      {
+        "Simpul_ProfilGizi": "Kaya Vitamin C",
+        "Jumlah_Makanan_Terhubung": 139,
+        "Jumlah_Tujuan_Didukung": 2,
+        "Skor_PageRank": 0.00936
+      },
+      {
+        "Simpul_ProfilGizi": "Tinggi Gula / Kalori Kosong",
+        "Jumlah_Makanan_Terhubung": 68,
+        "Jumlah_Tujuan_Didukung": 0,
+        "Skor_PageRank": 0.005821
+      }
+    ]
+  }
+}
