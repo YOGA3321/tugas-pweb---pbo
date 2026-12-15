@@ -40,6 +40,7 @@ export interface AuthUser {
     name: string;
     email: string;
     employee_code?: string | null;
+    phone?: string | null;
     position?: string | null;
     timezone: string;
     role: Role | null;

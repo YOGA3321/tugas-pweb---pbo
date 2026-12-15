@@ -40,9 +40,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/leaves', [LeaveController::class, 'store'])->name('leaves.store');
     });
 
-    // Personalisasi Tema (Light/Dark, Aksen Warna, Bahasa)
+    // Personalisasi Tema & Profil Akun Saya
     Route::get('/personalization', [ProfileController::class, 'personalization'])->name('personalization.index');
     Route::post('/personalization', [ProfileController::class, 'updatePersonalization'])->name('personalization.update');
+    Route::post('/profile', [ProfileController::class, 'updateProfile'])->name('profile.update');
 
     // Modul HRD / Supervisor
     Route::prefix('hrd')->name('hrd.')->group(function () {
@@ -65,6 +66,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/users', [AdminController::class, 'users'])->middleware('perm:admin.users')->name('users');
         Route::post('/users', [AdminController::class, 'storeUser'])->middleware('perm:admin.users')->name('users.store');
         Route::post('/users/{user}', [AdminController::class, 'updateUser'])->middleware('perm:admin.users')->name('users.update');
+        Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->middleware('perm:admin.users')->name('users.destroy');
         Route::post('/users/{user}/reset-face', [FaceController::class, 'resetUserFace'])->middleware('perm:admin.users')->name('users.reset-face');
 
         Route::get('/roles', [AdminController::class, 'roles'])->middleware('perm:admin.roles')->name('roles');

@@ -197,4 +197,42 @@ class PresensiKuWorkflowTest extends TestCase
         $matchRes->assertSessionHasNoErrors();
         $this->assertStringContainsString('Wajah terverifikasi cocok', (string) session('success'));
     }
+
+    public function test_admin_can_edit_own_and_employee_profile_and_cannot_delete_self(): void
+    {
+        $admin = User::where('email', 'admin@presensiku.test')->firstOrFail();
+        $staff = User::where('email', 'staff@presensiku.test')->firstOrFail();
+
+        // 1. Edit profil sendiri lewat /profile dan /admin/users/{id}
+        $this->actingAs($admin)->post('/profile', [
+            'name' => 'Ageng Prayogo Updated',
+            'email' => $admin->email,
+            'phone' => '081299998888',
+            'position' => 'Lead Developer',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertEquals('Ageng Prayogo Updated', $admin->fresh()->name);
+
+        $this->actingAs($admin)->post("/admin/users/{$staff->id}", [
+            'name' => 'Bima Pratama Edited',
+            'email' => $staff->email,
+            'employee_code' => $staff->employee_code,
+            'role_id' => $staff->role_id,
+            'department_id' => $staff->department_id,
+            'status' => 'active',
+            'position' => 'Senior Operasional',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertEquals('Bima Pratama Edited', $staff->fresh()->name);
+
+        // 2. Tidak bisa menghapus akun sendiri
+        $selfDelete = $this->actingAs($admin)->delete("/admin/users/{$admin->id}");
+        $selfDelete->assertSessionHas('error');
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+
+        // 3. Bisa menghapus user lain
+        $this->actingAs($admin)->delete("/admin/users/{$staff->id}")
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('users', ['id' => $staff->id]);
+    }
 }

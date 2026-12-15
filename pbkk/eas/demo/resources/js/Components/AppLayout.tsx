@@ -63,8 +63,8 @@ export default function AppLayout({ title, activePath, children }: Props) {
     };
 
     const navContent = (
-        <div className="d-flex flex-column h-100">
-            <Link href="/attendance" className="d-flex align-items-center gap-2 text-decoration-none px-2 pb-3 mb-2 border-bottom">
+        <div className="d-flex flex-column h-100" style={{ minHeight: 0 }}>
+            <Link href="/attendance" className="d-flex align-items-center gap-2 text-decoration-none px-2 pb-3 mb-2 border-bottom flex-shrink-0">
                 <span
                     className="d-inline-flex align-items-center justify-content-center fw-bold text-white"
                     style={{
@@ -86,7 +86,8 @@ export default function AppLayout({ title, activePath, children }: Props) {
                 </div>
             </Link>
 
-            <div className="pk-nav-section">Menu</div>
+            <div className="pk-sidebar-nav">
+                <div className="pk-nav-section">Menu</div>
             <Link
                 href="/attendance"
                 onClick={() => setMobileOpen(false)}
@@ -184,18 +185,25 @@ export default function AppLayout({ title, activePath, children }: Props) {
                 </>
             )}
 
-            <div className="pk-nav-section">Settings</div>
-            <Link
-                href="/personalization"
-                onClick={() => setMobileOpen(false)}
-                className={`pk-sidebar-link ${activePath === '/personalization' ? 'active' : ''}`}
-            >
-                <Palette size={17} />
-                <span>Personalisasi</span>
-            </Link>
+                <div className="pk-nav-section">Settings</div>
+                <Link
+                    href="/personalization"
+                    onClick={() => setMobileOpen(false)}
+                    className={`pk-sidebar-link ${activePath === '/personalization' ? 'active' : ''}`}
+                >
+                    <Palette size={17} />
+                    <span>Profil &amp; Personalisasi</span>
+                </Link>
+            </div>
 
-            <div className="mt-auto pt-3 border-top">
-                <div className="d-flex align-items-center gap-2 p-2 rounded-3 mb-2" style={{ background: 'var(--pk-surface-subtle)' }}>
+            <div className="flex-shrink-0 pt-3 mt-2 border-top">
+                <Link
+                    href="/personalization"
+                    onClick={() => setMobileOpen(false)}
+                    className="d-flex align-items-center gap-2 p-2 rounded-3 mb-2 text-decoration-none"
+                    style={{ background: 'var(--pk-surface-subtle)', color: 'var(--pk-text)' }}
+                    title="Edit Profil & Personalisasi"
+                >
                     <div
                         className="rounded-circle d-flex align-items-center justify-content-center fw-bold text-white flex-shrink-0"
                         style={{ width: 34, height: 34, background: 'var(--pk-accent)', fontSize: '0.8rem' }}
@@ -208,7 +216,7 @@ export default function AppLayout({ title, activePath, children }: Props) {
                             {user?.employee_code || user?.email}
                         </div>
                     </div>
-                </div>
+                </Link>
                 <form onSubmit={handleLogout}>
                     <button type="submit" className="btn btn-outline-secondary btn-sm w-100 d-flex align-items-center justify-content-center gap-2">
                         <LogOut size={14} /> Keluar
