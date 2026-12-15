@@ -44,31 +44,33 @@ if [ "$MODE" = "--clear" ]; then
     exit 0
 fi
 
-# Pastikan .env tersedia
-if [ ! -f ".env" ]; then
-    echo "-> File .env belum ada, menyalin dari .env.example..."
-    cp .env.example .env
-    "$PHP_BIN" artisan key:generate --force
-    echo ""
-    echo "PERHATIAN: File .env baru saja dibuat."
-    echo "Silakan isi kredensial database Hostinger (DB_PORT=3306, DB_DATABASE, DB_USERNAME, DB_PASSWORD)"
-    echo "lalu jalankan ulang: bash deploy.sh --seed"
-    exit 0
-fi
-
-# Generate APP_KEY otomatis jika masih kosong
-if grep -qE '^APP_KEY=[[:space:]]*$' .env; then
-    echo "-> Mengisi APP_KEY baru..."
-    "$PHP_BIN" artisan key:generate --force
-fi
-
-# Install dependensi PHP via Composer menggunakan binary PHP yang terdeteksi (mis. PHP 8.5)
+# Install dependensi PHP via Composer TERLEBIH DAHULU sebelum memanggil artisan
 if command -v composer >/dev/null 2>&1; then
     COMPOSER_BIN="$(command -v composer)"
     echo "-> Menjalankan composer install (--no-dev --optimize-autoloader)..."
     "$PHP_BIN" "$COMPOSER_BIN" install --no-dev --optimize-autoloader --no-interaction
 else
     echo "-> [Skip] Composer CLI tidak ditemukan di PATH, pastikan vendor/ sudah terpasang."
+fi
+
+# Pastikan .env tersedia tanpa menimpa konfigurasi yang sudah ada
+if [ ! -f ".env" ]; then
+    echo "-> File .env belum ada, menyalin dari .env.example..."
+    cp .env.example .env
+    "$PHP_BIN" artisan key:generate --force
+    echo ""
+    echo "PERHATIAN: File .env baru saja dibuat."
+    echo "Silakan isi kredensial database Hostinger (DB_CONNECTION=mysql, DB_PORT=3306, DB_DATABASE, DB_USERNAME, DB_PASSWORD)"
+    echo "lalu jalankan ulang: bash deploy.sh --seed"
+    exit 0
+fi
+
+# Generate APP_KEY HANYA sekali jika masih kosong; pertahankan jika sudah ada
+if grep -qE '^APP_KEY=[[:space:]]*$' .env; then
+    echo "-> APP_KEY masih kosong, membuat APP_KEY baru..."
+    "$PHP_BIN" artisan key:generate --force
+else
+    echo "-> File .env & APP_KEY sudah ada (dipertahankan)."
 fi
 
 # Pastikan izin writable folder storage & cache
