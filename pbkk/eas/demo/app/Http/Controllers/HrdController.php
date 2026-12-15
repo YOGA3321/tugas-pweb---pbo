@@ -96,7 +96,7 @@ class HrdController extends Controller
     public function updateStatus(Request $request, WorkAttendance $attendance)
     {
         $validated = $request->validate([
-            'status' => ['required', 'in:Hadir,Terlambat,Pulang Cepat,Terlambat & Pulang Cepat,Sedang Cuti,Tidak Melakukan Presensi'],
+            'status' => ['required', 'in:Hadir,Terlambat,Pulang Cepat,Terlambat & Pulang Cepat,Sedang Cuti,Tidak Presensi Pulang,Tidak Melakukan Presensi'],
             'clear_suspicious' => ['nullable', 'boolean'],
             'note' => ['nullable', 'string', 'max:200'],
         ]);

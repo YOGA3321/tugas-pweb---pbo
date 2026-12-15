@@ -16,6 +16,7 @@ import {
     ScanFace,
     Shield,
     Sun,
+    Timer,
     Users,
     X,
 } from 'lucide-react';
@@ -165,8 +166,16 @@ export default function AppLayout({ title, subtitle, activePath, children }: Pro
                     <CheckSquare size={17} />
                     <span>Cuti &amp; Izin</span>
                 </Link>
+                <Link
+                    href="/overtimes"
+                    onClick={() => setMobileOpen(false)}
+                    className={`pk-sidebar-link ${activePath === '/overtimes' ? 'active' : ''}`}
+                >
+                    <Timer size={17} />
+                    <span>Lembur WFO</span>
+                </Link>
 
-                {(hasPerm(user, 'hrd.dashboard') || hasPerm(user, 'hrd.leaves') || hasPerm(user, 'hrd.schedules')) && (
+                {(hasPerm(user, 'hrd.dashboard') || hasPerm(user, 'hrd.leaves') || hasPerm(user, 'hrd.overtimes') || hasPerm(user, 'hrd.schedules')) && (
                     <>
                         <div className="pk-nav-section">Manajemen HRD</div>
                         {hasPerm(user, 'hrd.dashboard') && (
@@ -187,6 +196,16 @@ export default function AppLayout({ title, subtitle, activePath, children }: Pro
                             >
                                 <FileSpreadsheet size={17} />
                                 <span>Approval Cuti</span>
+                            </Link>
+                        )}
+                        {(hasPerm(user, 'hrd.overtimes') || hasPerm(user, 'hrd.leaves')) && (
+                            <Link
+                                href="/hrd/overtimes"
+                                onClick={() => setMobileOpen(false)}
+                                className={`pk-sidebar-link ${activePath === '/hrd/overtimes' ? 'active' : ''}`}
+                            >
+                                <Timer size={17} />
+                                <span>Kelola Lembur</span>
                             </Link>
                         )}
                         {hasPerm(user, 'hrd.schedules') && (

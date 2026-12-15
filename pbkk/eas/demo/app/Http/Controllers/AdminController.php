@@ -94,7 +94,7 @@ class AdminController extends Controller
         return back()->with('success', "Profil pengguna {$user->name} berhasil diperbarui.");
     }
 
-    public function destroyUser(Request $request, User $user)
+    public function destroyUser(Request $request, User $user, \App\Services\FaceRecognitionService $faceService)
     {
         $actor = $request->user();
 
@@ -107,11 +107,12 @@ class AdminController extends Controller
         }
 
         $deletedName = $user->name;
+        $faceService->deleteUserFaceFiles($user, true);
         $user->delete();
 
-        AttendanceAuditLog::record($actor->id, 'user.deleted', "Menghapus akun pengguna {$deletedName}");
+        AttendanceAuditLog::record($actor->id, 'user.deleted', "Menghapus akun & file biometrik {$deletedName}");
 
-        return back()->with('success', "Akun pengguna {$deletedName} telah dihapus.");
+        return back()->with('success', "Akun pengguna {$deletedName} beserta file wajahnya telah dihapus.");
     }
 
     public function roles()

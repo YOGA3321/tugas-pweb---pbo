@@ -90,6 +90,7 @@ export interface WorkAttendance {
     face_confidence: number | null;
     work_duration_minutes: number;
     work_duration_label: string;
+    missed_clock_out?: boolean;
     activity?: WorkActivity | null;
     user?: {
         id: number;
@@ -106,6 +107,39 @@ export interface GpsSample {
     longitude: number;
     accuracy: number;
     timestamp: number;
+}
+
+export interface OvertimeRequest {
+    id: number;
+    user_id: number;
+    overtime_date: string;
+    planned_start_time: string;
+    planned_end_time: string;
+    max_duration_minutes: number;
+    reason: string;
+    source: 'employee' | 'hrd_assigned';
+    status: 'pending' | 'approved' | 'rejected' | 'completed' | 'missed_checkout';
+    review_note?: string | null;
+    clock_in_at?: string | null;
+    clock_out_at?: string | null;
+    distance_meters?: number | null;
+    checkout_distance_meters?: number | null;
+    face_confidence?: number | null;
+    realisasi_description?: string | null;
+    overtime_minutes: number;
+    duration_minutes: number;
+    duration_label: string;
+    missed_clock_out?: boolean;
+    reviewer?: { id: number; name: string } | null;
+    office_location?: { id: number; name: string } | null;
+    user?: {
+        id: number;
+        name: string;
+        email: string;
+        employee_code?: string | null;
+        role?: { id: number; name: string } | null;
+        department?: { id: number; name: string } | null;
+    };
 }
 
 export interface SharedPageProps {

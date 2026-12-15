@@ -24,10 +24,11 @@ import AttendanceDetailModal from '@/Components/AttendanceDetailModal';
 import FaceScannerWidget from '@/Components/FaceScannerWidget';
 import OsmLocationCard, { type VerifiedGpsPayload } from '@/Components/OsmLocationCard';
 import type { CapturedFaceResult } from '@/lib/faceApi';
-import type { OfficeLocation, SharedPageProps, WorkAttendance, WorkSchedule } from '@/types';
+import type { OfficeLocation, OvertimeRequest, SharedPageProps, WorkAttendance, WorkSchedule } from '@/types';
 
 interface Props {
     todayAttendance: WorkAttendance | null;
+    todayOvertime?: OvertimeRequest | null;
     schedule: WorkSchedule | null;
     officeLocations: OfficeLocation[];
     isWorkDay: boolean;
@@ -71,6 +72,7 @@ function formatElapsed(clockInIso: string, now: Date): string {
 
 export default function WorkTime({
     todayAttendance,
+    todayOvertime = null,
     schedule,
     officeLocations,
     isWorkDay,
@@ -89,9 +91,11 @@ export default function WorkTime({
     const [gpsPayload, setGpsPayload] = useState<VerifiedGpsPayload | null>(null);
     const [faceCapture, setFaceCapture] = useState<CapturedFaceResult | null>(null);
     const [showFaceModal, setShowFaceModal] = useState(false);
+    const [faceModalMode, setFaceModalMode] = useState<'regular' | 'overtime'>('regular');
     const [planText, setPlanText] = useState('');
     const [planClientError, setPlanClientError] = useState<string | null>(null);
     const [realisasiText, setRealisasiText] = useState(todayAttendance?.activity?.realisasi_description || '');
+    const [overtimeRealisasi, setOvertimeRealisasi] = useState(todayOvertime?.realisasi_description || '');
     const [submitting, setSubmitting] = useState(false);
     const [detailTarget, setDetailTarget] = useState<WorkAttendance | null>(null);
 
@@ -161,6 +165,16 @@ export default function WorkTime({
             return;
         }
 
+        setFaceModalMode('regular');
+        setFaceCapture(null);
+        setShowFaceModal(true);
+    };
+
+    const handleOpenOvertimeModal = () => {
+        if (!gpsPayload || gpsPayload.predicted_work_type !== 'WFO' || !user?.has_face_data || !todayOvertime) {
+            return;
+        }
+        setFaceModalMode('overtime');
         setFaceCapture(null);
         setShowFaceModal(true);
     };
@@ -174,6 +188,35 @@ export default function WorkTime({
     const handleConfirmClockIn = () => {
         if (!gpsPayload || !faceCapture) return;
         setSubmitting(true);
+
+        if (faceModalMode === 'overtime' && todayOvertime) {
+            router.post(
+                `/overtimes/${todayOvertime.id}/clock-in`,
+                {
+                    latitude: gpsPayload.latitude,
+                    longitude: gpsPayload.longitude,
+                    accuracy: gpsPayload.accuracy,
+                    sampled_at: gpsPayload.sampled_at,
+                    location_nonce: gpsPayload.location_nonce,
+                    samples: gpsPayload.samples.map((s) => ({
+                        latitude: s.latitude,
+                        longitude: s.longitude,
+                        accuracy: s.accuracy,
+                        timestamp: s.timestamp,
+                    })),
+                    face_descriptor: faceCapture.descriptor,
+                    face_snapshot: faceCapture.snapshotBase64,
+                },
+                {
+                    onSuccess: () => {
+                        setShowFaceModal(false);
+                        setFaceCapture(null);
+                    },
+                    onFinish: () => setSubmitting(false),
+                }
+            );
+            return;
+        }
 
         router.post(
             '/attendance/clock-in',
@@ -245,6 +288,33 @@ export default function WorkTime({
         );
     };
 
+    const handleOvertimeClockOut = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!gpsPayload || !todayOvertime) return;
+        setSubmitting(true);
+
+        router.post(
+            `/overtimes/${todayOvertime.id}/clock-out`,
+            {
+                realisasi: overtimeRealisasi,
+                latitude: gpsPayload.latitude,
+                longitude: gpsPayload.longitude,
+                accuracy: gpsPayload.accuracy,
+                sampled_at: gpsPayload.sampled_at,
+                location_nonce: gpsPayload.location_nonce,
+                samples: gpsPayload.samples.map((s) => ({
+                    latitude: s.latitude,
+                    longitude: s.longitude,
+                    accuracy: s.accuracy,
+                    timestamp: s.timestamp,
+                })),
+            },
+            {
+                onFinish: () => setSubmitting(false),
+            }
+        );
+    };
+
     const firstName = user?.name?.split(' ')[0] || 'Rekan Kerja';
     const isPlanReady = planLen >= 100;
     const isFaceReady = Boolean(user?.has_face_data);
@@ -273,10 +343,15 @@ export default function WorkTime({
                                     year: 'numeric',
                                 })}
                             </span>
-                            {todayAttendance && !todayAttendance.clock_out_at && (
+                            {todayAttendance && !todayAttendance.clock_out_at && !todayAttendance.missed_clock_out && (
                                 <span className="pk-badge-soft pk-badge-success">
                                     <span className="pk-dot pk-dot-pulse" style={{ backgroundColor: 'var(--pk-success)' }} />
                                     Sedang Bekerja ({todayAttendance.work_type})
+                                </span>
+                            )}
+                            {todayAttendance && !todayAttendance.clock_out_at && todayAttendance.missed_clock_out && (
+                                <span className="pk-badge-soft pk-badge-danger">
+                                    Tidak Presensi Pulang (Lewat 19:00 WIB)
                                 </span>
                             )}
                             {todayAttendance && todayAttendance.clock_out_at && (
@@ -610,8 +685,42 @@ export default function WorkTime({
                         </form>
                     )}
 
-                    {/* Active Shift State */}
-                    {todayAttendance && !todayAttendance.clock_out_at && (
+                    {/* Active Shift State vs Missed Clock-Out (Cutoff 19:00 WIB) */}
+                    {todayAttendance && !todayAttendance.clock_out_at && todayAttendance.missed_clock_out && (
+                        <div className="pk-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+                            <div>
+                                <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                    <span className="pk-badge-soft pk-badge-danger">
+                                        Tidak Presensi Pulang
+                                    </span>
+                                    <span className="pk-badge-soft pk-badge-neutral tabular-nums">
+                                        Masuk {todayAttendance.clock_in_at ? new Date(todayAttendance.clock_in_at).toLocaleTimeString('id-ID') : '-'}
+                                    </span>
+                                </div>
+
+                                <div className="pk-banner pk-banner-danger mb-3">
+                                    <div className="d-flex align-items-center gap-2">
+                                        <AlertTriangle size={18} />
+                                        <div>
+                                            <div className="fw-semibold">Batas Presensi Pulang (19:00 WIB) Terlewat</div>
+                                            <div style={{ fontSize: '0.8rem' }}>
+                                                Durasi kerja otomatis tidak dihitung (<strong>0m</strong>) dan tercatat sebagai <strong>Tidak Presensi Pulang</strong>.
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="p-3 rounded-3" style={{ background: 'var(--pk-surface-subtle)', border: '1px solid var(--pk-border)', fontSize: '0.85rem' }}>
+                                    <div className="fw-semibold mb-1">Rencana Kerja Tercatat</div>
+                                    <div style={{ color: 'var(--pk-text-secondary)' }}>
+                                        {todayAttendance.activity?.plan_description}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {todayAttendance && !todayAttendance.clock_out_at && !todayAttendance.missed_clock_out && (
                         <div className="pk-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
                             <div>
                                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
@@ -734,6 +843,135 @@ export default function WorkTime({
                     <OsmLocationCard offices={officeLocations} onLocationReady={setGpsPayload} />
                 </div>
             </div>
+
+            {/* Panel Lembur Hari Ini (WFO Only & ACC HRD · 1x Scan Tutup Reguler + Masuk Lembur) */}
+            {todayOvertime && (
+                <div className="pk-card p-3 p-md-4 mb-4" style={{ borderLeft: '4px solid var(--pk-accent)' }}>
+                    <div className="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                        <div className="d-flex align-items-start gap-2">
+                            <div className="pk-icon-box pk-icon-accent">
+                                <Timer size={18} />
+                            </div>
+                            <div>
+                                <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                    <h2 className="h6 fw-bold mb-0">Lembur WFO Hari Ini</h2>
+                                    <span className="pk-badge-soft pk-badge-neutral tabular-nums">
+                                        {todayOvertime.planned_start_time.slice(0, 5)} – {todayOvertime.planned_end_time.slice(0, 5)}
+                                    </span>
+                                    <span className={`pk-badge-soft ${
+                                        todayOvertime.status === 'completed' ? 'pk-badge-success'
+                                            : todayOvertime.status === 'pending' ? 'pk-badge-warning'
+                                            : todayOvertime.status === 'missed_checkout' ? 'pk-badge-danger'
+                                            : 'pk-badge-accent'
+                                    }`}>
+                                        {todayOvertime.duration_label}
+                                    </span>
+                                </div>
+                                <div style={{ fontSize: '0.84rem', color: 'var(--pk-text-secondary)' }}>
+                                    {todayOvertime.reason}
+                                </div>
+                            </div>
+                        </div>
+                        <Link href="/overtimes" className="btn pk-btn-ghost btn-sm">
+                            Riwayat Lembur
+                        </Link>
+                    </div>
+
+                    {todayOvertime.status === 'pending' && (
+                        <div className="pk-banner pk-banner-warning mb-0">
+                            Pengajuan lembur Anda masih menunggu persetujuan HRD/Admin. Tidak diperbolehkan memulai lembur sebelum disetujui.
+                        </div>
+                    )}
+
+                    {todayOvertime.status === 'approved' && !todayOvertime.clock_in_at && (
+                        <div className="d-flex flex-column gap-3">
+                            <div className={`pk-banner ${gpsPayload?.predicted_work_type === 'WFO' ? 'pk-banner-info' : 'pk-banner-warning'} mb-0`}>
+                                <div className="d-flex align-items-center gap-2">
+                                    <Building2 size={16} />
+                                    <span>
+                                        {gpsPayload
+                                            ? gpsPayload.predicted_work_type === 'WFO'
+                                                ? `GPS terverifikasi di area kantor (WFO · jarak ${gpsPayload.distance_meters ?? 0}m). Siap presensi lembur.`
+                                                : `Anda berada di luar radius kantor (WFA · jarak ${gpsPayload.distance_meters ?? '?'}m). Lembur hanya bisa dijalankan di area WFO kantor.`
+                                            : 'Menunggu kunci lokasi GPS OpenStreetMap...'}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="btn pk-btn-primary py-2 d-flex align-items-center justify-content-center gap-2"
+                                onClick={handleOpenOvertimeModal}
+                                disabled={submitting || !gpsPayload || gpsPayload.predicted_work_type !== 'WFO' || !isFaceReady}
+                            >
+                                <ScanFace size={16} />
+                                {!gpsPayload
+                                    ? 'Menunggu Lokasi GPS...'
+                                    : gpsPayload.predicted_work_type !== 'WFO'
+                                    ? 'Wajib Berada di Kantor (WFO) untuk Lembur'
+                                    : !isFaceReady
+                                    ? 'Wajah Belum Terdaftar HRD/Admin'
+                                    : todayAttendance && !todayAttendance.clock_out_at && !todayAttendance.missed_clock_out
+                                    ? 'Akhiri Reguler & Mulai Lembur WFO (1x Scan Wajah)'
+                                    : 'Mulai Presensi Lembur WFO (1x Scan Wajah)'}
+                            </button>
+                        </div>
+                    )}
+
+                    {todayOvertime.status === 'approved' && todayOvertime.clock_in_at && !todayOvertime.clock_out_at && !todayOvertime.missed_clock_out && (
+                        <form onSubmit={handleOvertimeClockOut} className="d-flex flex-column gap-3">
+                            <div className="p-3 rounded-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style={{ background: 'var(--pk-surface-subtle)', border: '1px solid var(--pk-border)' }}>
+                                <div>
+                                    <div style={{ fontSize: '0.74rem', color: 'var(--pk-muted)' }}>Durasi Lembur Berjalan</div>
+                                    <div className="fs-4 fw-bold tabular-nums" style={{ color: 'var(--pk-accent)' }}>
+                                        {formatElapsed(todayOvertime.clock_in_at, nowClock)}
+                                    </div>
+                                </div>
+                                <span className="pk-badge-soft pk-badge-neutral tabular-nums">
+                                    Maks {Math.floor((todayOvertime.max_duration_minutes || 180) / 60)}j {(todayOvertime.max_duration_minutes || 180) % 60}m sesuai ACC
+                                </span>
+                            </div>
+
+                            <div>
+                                <label className="form-label small fw-semibold mb-1">
+                                    Realisasi Hasil Lembur (min 20 karakter bersih)
+                                </label>
+                                <textarea
+                                    rows={3}
+                                    className={`form-control ${errors.realisasi ? 'is-invalid' : ''}`}
+                                    value={overtimeRealisasi}
+                                    onChange={(e) => setOvertimeRealisasi(e.target.value)}
+                                    placeholder="Ringkas hasil pekerjaan yang telah diselesaikan selama lembur di kantor..."
+                                    required
+                                />
+                                {errors.realisasi && <div className="invalid-feedback d-block">{errors.realisasi}</div>}
+                            </div>
+
+                            <button
+                                type="submit"
+                                className="btn btn-danger py-2 d-flex align-items-center justify-content-center gap-2 fw-semibold"
+                                disabled={submitting || !gpsPayload || gpsPayload.predicted_work_type !== 'WFO'}
+                            >
+                                <Square size={16} />
+                                {!gpsPayload
+                                    ? 'Menunggu Lokasi GPS...'
+                                    : gpsPayload.predicted_work_type !== 'WFO'
+                                    ? 'Clock-Out Lembur Wajib di Area WFO Kantor'
+                                    : submitting
+                                    ? 'Menyimpan...'
+                                    : 'Selesai Lembur (Clock-Out WFO)'}
+                            </button>
+                        </form>
+                    )}
+
+                    {todayOvertime.status === 'completed' && todayOvertime.realisasi_description && (
+                        <div className="p-3 rounded-3" style={{ background: 'var(--pk-surface-subtle)', border: '1px solid var(--pk-border)', fontSize: '0.84rem' }}>
+                            <div className="fw-semibold mb-1">Realisasi Lembur Selesai ({todayOvertime.duration_label})</div>
+                            <div style={{ color: 'var(--pk-text-secondary)' }}>{todayOvertime.realisasi_description}</div>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* Riwayat Presensi Pribadi */}
             <div className="pk-card p-3 p-md-4">
@@ -858,8 +1096,18 @@ export default function WorkTime({
                                     <ScanFace size={17} />
                                 </div>
                                 <div>
-                                    <h3 className="h6 fw-bold mb-0">Verifikasi Wajah Live (Clock-In)</h3>
-                                    <div style={{ fontSize: '0.74rem', color: 'var(--pk-muted)' }}>Tahap 2 dari 2 · Konfirmasi identitas biometrik</div>
+                                    <h3 className="h6 fw-bold mb-0">
+                                        {faceModalMode === 'overtime'
+                                            ? 'Verifikasi Wajah Masuk Lembur WFO (1x Scan)'
+                                            : 'Verifikasi Wajah Live (Clock-In)'}
+                                    </h3>
+                                    <div style={{ fontSize: '0.74rem', color: 'var(--pk-muted)' }}>
+                                        {faceModalMode === 'overtime'
+                                            ? todayAttendance && !todayAttendance.clock_out_at && !todayAttendance.missed_clock_out
+                                                ? 'Sekaligus menutup presensi reguler & memulai sesi lembur WFO'
+                                                : 'Konfirmasi wajah untuk memulai presensi lembur WFO'
+                                            : 'Tahap 2 dari 2 · Konfirmasi identitas biometrik'}
+                                    </div>
                                 </div>
                             </div>
                             <button
@@ -881,7 +1129,8 @@ export default function WorkTime({
                                 {gpsPayload.predicted_work_type}: {gpsPayload.latitude.toFixed(5)}, {gpsPayload.longitude.toFixed(5)}
                             </span>
                             <span className="d-inline-flex align-items-center gap-1 fw-semibold tabular-nums" style={{ color: 'var(--pk-success)' }}>
-                                <CheckCircle2 size={13} /> Rencana: {planLen} karakter
+                                <CheckCircle2 size={13} />{' '}
+                                {faceModalMode === 'overtime' ? 'Mode Lembur: Wajib WFO' : `Rencana: ${planLen} karakter`}
                             </span>
                         </div>
 
@@ -906,9 +1155,11 @@ export default function WorkTime({
                             >
                                 <Play size={15} />
                                 {submitting
-                                    ? 'Memproses Clock-In...'
+                                    ? 'Memproses...'
                                     : !faceCapture
                                     ? 'Pindai Wajah Dulu'
+                                    : faceModalMode === 'overtime'
+                                    ? 'Konfirmasi & Mulai Lembur WFO'
                                     : 'Konfirmasi & Mulai Kerja'}
                             </button>
                         </div>

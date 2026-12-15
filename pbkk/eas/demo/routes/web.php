@@ -6,6 +6,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\FaceController;
 use App\Http\Controllers\HrdController;
 use App\Http\Controllers\LeaveController;
+use App\Http\Controllers\OvertimeController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,10 +35,17 @@ Route::middleware('auth')->group(function () {
             ->name('face.enroll');
     });
 
-    // Modul Cuti Pribadi
+    // Modul Cuti & Lembur Pribadi
     Route::middleware('perm:leaves.own')->group(function () {
         Route::get('/leaves', [LeaveController::class, 'index'])->name('leaves.index');
         Route::post('/leaves', [LeaveController::class, 'store'])->name('leaves.store');
+    });
+
+    Route::middleware('perm:attendance.own')->group(function () {
+        Route::get('/overtimes', [OvertimeController::class, 'index'])->name('overtimes.index');
+        Route::post('/overtimes', [OvertimeController::class, 'store'])->name('overtimes.store');
+        Route::post('/overtimes/{overtime}/clock-in', [OvertimeController::class, 'clockIn'])->name('overtimes.clock-in');
+        Route::post('/overtimes/{overtime}/clock-out', [OvertimeController::class, 'clockOut'])->name('overtimes.clock-out');
     });
 
     // Personalisasi Tema & Profil Akun Saya
@@ -59,6 +67,10 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/leaves', [LeaveController::class, 'manage'])->middleware('perm:hrd.leaves')->name('leaves');
         Route::post('/leaves/{leaveRequest}/review', [LeaveController::class, 'review'])->middleware('perm:hrd.leaves')->name('leaves.review');
+
+        Route::get('/overtimes', [OvertimeController::class, 'manage'])->middleware('perm:hrd.overtimes,hrd.leaves')->name('overtimes');
+        Route::post('/overtimes/assign', [OvertimeController::class, 'assign'])->middleware('perm:hrd.overtimes,hrd.leaves')->name('overtimes.assign');
+        Route::post('/overtimes/{overtime}/review', [OvertimeController::class, 'review'])->middleware('perm:hrd.overtimes,hrd.leaves')->name('overtimes.review');
     });
 
     // Modul Admin (Users, Role Dinamis, Lokasi Kantor OpenStreetMap)

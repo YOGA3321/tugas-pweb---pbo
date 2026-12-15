@@ -123,11 +123,12 @@ class FaceController extends Controller
         );
     }
 
-    public function resetUserFace(Request $request, User $user)
+    public function resetUserFace(Request $request, User $user, FaceRecognitionService $faceService)
     {
+        $faceService->deleteUserFaceFiles($user);
         $user->faceData()?->delete();
-        AttendanceAuditLog::record($request->user()->id, 'face.reset', "Mereset data wajah milik {$user->name}");
+        AttendanceAuditLog::record($request->user()->id, 'face.reset', "Mereset & menghapus foto wajah milik {$user->name}");
 
-        return back()->with('success', "Data wajah milik {$user->name} telah direset. HRD/Admin perlu mendaftarkan ulang.");
+        return back()->with('success', "Data dan file foto wajah milik {$user->name} telah dihapus. HRD/Admin perlu mendaftarkan ulang.");
     }
 }

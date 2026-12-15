@@ -19,7 +19,7 @@ class WorkAttendance extends Model
         'face_snapshot_path', 'timezone',
     ];
 
-    protected $appends = ['work_duration_minutes', 'work_duration_label'];
+    protected $appends = ['work_duration_minutes', 'work_duration_label', 'missed_clock_out'];
 
     protected function casts(): array
     {
@@ -56,14 +56,45 @@ class WorkAttendance extends Model
         return $this->hasOne(WorkActivity::class);
     }
 
-    public function getWorkDurationMinutesAttribute(): int
+    public function hasMissedClockOut(?Carbon $atTime = null): bool
     {
-        if (! $this->clock_in_at || $this->status === 'Uji Coba') {
-            return 0;
+        if ($this->status === 'Tidak Presensi Pulang') {
+            return true;
+        }
+
+        if (! $this->clock_in_at || $this->clock_out_at || $this->status === 'Uji Coba') {
+            return false;
         }
 
         $tz = $this->timezone ?: 'Asia/Jakarta';
-        if (! $this->clock_out_at && ! Carbon::parse($this->date, $tz)->isToday()) {
+        $nowLocal = ($atTime ? $atTime->copy() : Carbon::now($tz))->setTimezone($tz);
+        $dateYmd = $this->date instanceof Carbon
+            ? $this->date->format('Y-m-d')
+            : substr((string) $this->date, 0, 10);
+        $dateLocal = Carbon::createFromFormat('Y-m-d', $dateYmd, $tz)->startOfDay();
+
+        // Hari sebelumnya tanpa clock-out otomatis tercatat Tidak Presensi Pulang
+        if ($dateLocal->lt($nowLocal->copy()->startOfDay())) {
+            return true;
+        }
+
+        // Batas presensi pulang reguler harian pukul 19:00 WIB (jam 7 malam)
+        $cutoffRaw = (string) env('ATTENDANCE_CLOCKOUT_CUTOFF', '19:00');
+        [$hour, $minute] = array_pad(explode(':', $cutoffRaw), 2, '00');
+        $cutoffAt = $dateLocal->copy()->setTime((int) $hour, (int) $minute, 0);
+        $clockInLocal = Carbon::parse($this->clock_in_at)->setTimezone($tz);
+
+        return $clockInLocal->lt($cutoffAt) && $nowLocal->gte($cutoffAt);
+    }
+
+    public function getMissedClockOutAttribute(): bool
+    {
+        return $this->hasMissedClockOut();
+    }
+
+    public function getWorkDurationMinutesAttribute(): int
+    {
+        if (! $this->clock_in_at || $this->status === 'Uji Coba' || $this->hasMissedClockOut()) {
             return 0;
         }
 
@@ -78,9 +109,8 @@ class WorkAttendance extends Model
         if (! $this->clock_in_at) {
             return '---';
         }
-        $tz = $this->timezone ?: 'Asia/Jakarta';
-        if (! $this->clock_out_at && ! Carbon::parse($this->date, $tz)->isToday()) {
-            return 'Lupa Clock-Out';
+        if ($this->hasMissedClockOut()) {
+            return 'Tidak Presensi Pulang';
         }
         $mins = $this->work_duration_minutes;
         $h = intdiv($mins, 60);

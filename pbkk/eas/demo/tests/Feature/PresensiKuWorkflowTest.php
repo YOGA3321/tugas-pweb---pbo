@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\OvertimeRequest;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\WorkAttendance;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PresensiKuWorkflowTest extends TestCase
@@ -234,5 +236,168 @@ class PresensiKuWorkflowTest extends TestCase
         $this->actingAs($admin)->delete("/admin/users/{$staff->id}")
             ->assertSessionHasNoErrors();
         $this->assertDatabaseMissing('users', ['id' => $staff->id]);
+    }
+
+    public function test_face_enroll_compresses_to_webp_and_deletes_old_photo_on_replace_or_reset(): void
+    {
+        if (! function_exists('imagecreatetruecolor') || ! function_exists('imagewebp')) {
+            $this->markTestSkipped('GD WebP support unavailable');
+        }
+
+        Storage::fake('local');
+        $hrd = User::where('email', 'hrd@presensiku.test')->firstOrFail();
+        $supervisor = User::where('email', 'supervisor@presensiku.test')->firstOrFail();
+
+        $im = imagecreatetruecolor(80, 60);
+        ob_start();
+        imagepng($im);
+        $pngBytes = ob_get_clean();
+        unset($im);
+        $base64 = 'data:image/png;base64,' . base64_encode((string) $pngBytes);
+
+        $vec1 = array_map(fn ($i) => round(sin($i * 0.1) * 0.1, 5), range(1, 128));
+        $vec2 = array_map(fn ($i) => round(cos($i * 0.1) * 0.1, 5), range(1, 128));
+
+        // 1. Registrasi pertama menghasilkan file .webp
+        $this->actingAs($hrd)->post('/face/enroll', [
+            'target_user_id' => $supervisor->id,
+            'face_descriptor' => $vec1,
+            'face_snapshot' => $base64,
+        ])->assertSessionHasNoErrors();
+
+        $firstPath = $supervisor->fresh()->faceData?->image_path;
+        $this->assertNotNull($firstPath);
+        $this->assertStringEndsWith('.webp', $firstPath);
+        Storage::disk('local')->assertExists($firstPath);
+
+        // 2. Registrasi ulang mengganti foto & menghapus file .webp lama
+        $this->actingAs($hrd)->post('/face/enroll', [
+            'target_user_id' => $supervisor->id,
+            'face_descriptor' => $vec2,
+            'face_snapshot' => $base64,
+        ])->assertSessionHasNoErrors();
+
+        $secondPath = $supervisor->fresh()->faceData?->image_path;
+        $this->assertNotNull($secondPath);
+        $this->assertNotEquals($firstPath, $secondPath);
+        Storage::disk('local')->assertMissing($firstPath);
+        Storage::disk('local')->assertExists($secondPath);
+
+        // 3. Reset wajah menghapus file .webp dari disk
+        $this->actingAs($hrd)->post("/admin/users/{$supervisor->id}/reset-face")
+            ->assertSessionHasNoErrors();
+        Storage::disk('local')->assertMissing($secondPath);
+    }
+
+    public function test_missed_clock_out_at_19_00_wib_returns_zero_minutes_and_tidak_presensi_pulang(): void
+    {
+        $staff = User::where('email', 'staff@presensiku.test')->firstOrFail();
+
+        $day = Carbon::create(2026, 12, 16, 8, 15, 0, 'Asia/Jakarta');
+        $att = WorkAttendance::create([
+            'user_id' => $staff->id,
+            'date' => $day->toDateString(),
+            'clock_in_at' => $day->copy()->utc(),
+            'work_type' => 'WFO',
+            'status' => 'Hadir',
+            'timezone' => 'Asia/Jakarta',
+        ]);
+
+        try {
+            Carbon::setTestNow(Carbon::create(2026, 12, 16, 19, 5, 0, 'Asia/Jakarta'));
+            $fresh = $att->fresh();
+            $this->assertTrue($fresh->hasMissedClockOut());
+            $this->assertSame(0, $fresh->work_duration_minutes);
+            $this->assertSame('Tidak Presensi Pulang', $fresh->work_duration_label);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_overtime_workflow_blocks_unapproved_or_wfa_and_auto_closes_regular_on_single_scan(): void
+    {
+        Storage::fake('local');
+        $staff = User::where('email', 'staff@presensiku.test')->firstOrFail();
+        $hrd = User::where('email', 'hrd@presensiku.test')->firstOrFail();
+        $todayStr = Carbon::now('Asia/Jakarta')->toDateString();
+        $descriptor = $staff->faceData->getDescriptorVector();
+
+        // 1. Karyawan mengajukan lembur hari ini (masih pending)
+        $this->actingAs($staff)->post('/overtimes', [
+            'overtime_date' => $todayStr,
+            'planned_start_time' => '17:30',
+            'planned_end_time' => '20:30',
+            'reason' => 'Menyelesaikan deployment server produksi dan audit log lembur hari ini.',
+        ])->assertSessionHasNoErrors();
+
+        $overtime = OvertimeRequest::where('user_id', $staff->id)->firstOrFail();
+        $this->assertEquals('pending', $overtime->status);
+
+        // Tidak boleh lembur dadakan sebelum di-ACC HRD
+        $noncePending = $this->actingAs($staff)->getJson('/attendance/location-challenge')->json('nonce');
+        $this->actingAs($staff)->post("/overtimes/{$overtime->id}/clock-in", [
+            'latitude' => -7.2801154,
+            'longitude' => 112.7973300,
+            'accuracy' => 15.0,
+            'location_nonce' => $noncePending,
+            'face_descriptor' => $descriptor,
+        ])->assertSessionHasErrors(['general']);
+
+        // 2. Karyawan melakukan Clock-In reguler WFO terlebih dahulu
+        $nonceReg = $this->actingAs($staff)->getJson('/attendance/location-challenge')->json('nonce');
+        $this->actingAs($staff)->post('/attendance/clock-in', [
+            'activity' => 'Melaksanakan pengembangan modul utama, pengujian endpoint presensi, serta pemeliharaan basis data harian secara lengkap.',
+            'latitude' => -7.2801154,
+            'longitude' => 112.7973300,
+            'accuracy' => 15.0,
+            'sampled_at' => now()->toIso8601String(),
+            'location_nonce' => $nonceReg,
+            'face_descriptor' => $descriptor,
+        ])->assertSessionHasNoErrors();
+
+        // 3. HRD menyetujui lembur
+        $this->actingAs($hrd)->post("/hrd/overtimes/{$overtime->id}/review", [
+            'decision' => 'approved',
+            'review_note' => 'Disetujui lembur WFO di kantor',
+        ])->assertSessionHasNoErrors();
+
+        // 4. Mencoba mulai lembur dari luar area kantor (WFA) harus ditolak
+        $nonceWfa = $this->actingAs($staff)->getJson('/attendance/location-challenge')->json('nonce');
+        $this->actingAs($staff)->post("/overtimes/{$overtime->id}/clock-in", [
+            'latitude' => -7.2650000,
+            'longitude' => 112.7500000,
+            'accuracy' => 15.0,
+            'sampled_at' => now()->toIso8601String(),
+            'location_nonce' => $nonceWfa,
+            'face_descriptor' => $descriptor,
+        ])->assertSessionHasErrors(['location']);
+
+        // 5. Sekali scan wajah di area WFO kantor -> otomatis Clock-Out reguler & Clock-In lembur!
+        $nonceOtIn = $this->actingAs($staff)->getJson('/attendance/location-challenge')->json('nonce');
+        $this->actingAs($staff)->post("/overtimes/{$overtime->id}/clock-in", [
+            'latitude' => -7.2801154,
+            'longitude' => 112.7973300,
+            'accuracy' => 15.0,
+            'sampled_at' => now()->toIso8601String(),
+            'location_nonce' => $nonceOtIn,
+            'face_descriptor' => $descriptor,
+        ])->assertSessionHasNoErrors();
+
+        $regAtt = WorkAttendance::where('user_id', $staff->id)->whereDate('date', $todayStr)->firstOrFail();
+        $this->assertNotNull($regAtt->clock_out_at);
+        $this->assertNotNull($overtime->fresh()->clock_in_at);
+
+        // 6. Selesai lembur WFO
+        $nonceOtOut = $this->actingAs($staff)->getJson('/attendance/location-challenge')->json('nonce');
+        $this->actingAs($staff)->post("/overtimes/{$overtime->id}/clock-out", [
+            'latitude' => -7.2801160,
+            'longitude' => 112.7973310,
+            'accuracy' => 15.0,
+            'sampled_at' => now()->toIso8601String(),
+            'location_nonce' => $nonceOtOut,
+            'realisasi' => 'Deployment produksi dan verifikasi database lembur telah berhasil diselesaikan.',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertEquals('completed', $overtime->fresh()->status);
     }
 }

@@ -38,7 +38,7 @@ class DatabaseSeeder extends Seeder
             'description' => 'Mengelola jadwal shift kerja, monitoring kehadiran live, approval cuti, & rekap laporan.',
             'permissions' => [
                 'attendance.own', 'leaves.own', 'hrd.dashboard',
-                'hrd.schedules', 'hrd.leaves', 'hrd.reports', 'admin.users', 'admin.locations',
+                'hrd.schedules', 'hrd.leaves', 'hrd.overtimes', 'hrd.reports', 'admin.users', 'admin.locations',
             ],
             'is_system' => true,
         ]);
@@ -47,7 +47,7 @@ class DatabaseSeeder extends Seeder
             'name' => 'Supervisor Divisi',
             'slug' => 'supervisor',
             'description' => 'Memantau kehadiran anggota divisi dan memberikan persetujuan cuti divisi.',
-            'permissions' => ['attendance.own', 'leaves.own', 'hrd.dashboard', 'hrd.leaves'],
+            'permissions' => ['attendance.own', 'leaves.own', 'hrd.dashboard', 'hrd.leaves', 'hrd.overtimes'],
             'is_system' => false,
         ]);
 

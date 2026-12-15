@@ -15,6 +15,7 @@ class Role extends Model
         'hrd.dashboard' => 'Dashboard Monitoring HRD & Peta Kehadiran',
         'hrd.schedules' => 'Kelola Jadwal Shift & Hari Libur',
         'hrd.leaves' => 'Persetujuan Pengajuan Cuti',
+        'hrd.overtimes' => 'Kelola, ACC & Penugasan Lembur WFO',
         'hrd.reports' => 'Koreksi Presensi & Export Rekap CSV',
         'admin.users' => 'Manajemen Karyawan, Registrasi & Reset Wajah',
         'admin.roles' => 'Manajemen Role Dinamis & Hak Akses',

@@ -26,7 +26,7 @@ class FaceRecognitionService
     public function enroll(User $user, ?array $descriptor, ?string $snapshotBase64, ?float $qualityScore = null): UserFaceData
     {
         $driver = $this->activeDriver();
-        $snapshotPath = $this->saveBase64Image($snapshotBase64, "faces/user_{$user->id}.jpg");
+        $oldImagePath = $user->faceData?->image_path;
 
         if ($driver === 'browser') {
             if (! is_array($descriptor) || count($descriptor) !== 128) {
@@ -35,28 +35,48 @@ class FaceRecognitionService
                 ]);
             }
 
-            return UserFaceData::updateOrCreate(
+            $snapshotPath = $this->saveBase64Image(
+                $snapshotBase64,
+                "faces/user_{$user->id}_" . now()->format('YmdHis_u')
+            );
+
+            $record = UserFaceData::updateOrCreate(
                 ['user_id' => $user->id],
                 [
                     'driver' => 'browser',
                     'face_descriptor' => json_encode(array_map('floatval', $descriptor)),
-                    'image_path' => $snapshotPath ?? $user->faceData?->image_path,
+                    'image_path' => $snapshotPath ?? $oldImagePath,
                     'quality_score' => $qualityScore ?? 92.0,
                     'status' => 'scanned',
                     'error_message' => null,
                     'last_scanned_at' => now(),
                 ]
             );
+
+            if ($snapshotPath && $oldImagePath && $oldImagePath !== $snapshotPath) {
+                $this->deleteStoredFile($oldImagePath);
+            }
+
+            return $record;
         }
 
         // Adapter opsional Azure Cognitive Services Face API (meniru alur prodistik)
+        $snapshotPath = $this->saveBase64Image(
+            $snapshotBase64,
+            "faces/user_{$user->id}_" . now()->format('YmdHis_u')
+        );
         if (! $snapshotPath) {
             throw ValidationException::withMessages(['face' => 'Foto wajah wajib diambil untuk pendaftaran Azure Face AI.']);
         }
 
-        $azureData = $this->detectAzureFace(Storage::disk('local')->get($snapshotPath));
+        try {
+            $azureData = $this->detectAzureFace(Storage::disk('local')->get($snapshotPath));
+        } catch (\Throwable $e) {
+            $this->deleteStoredFile($snapshotPath);
+            throw $e;
+        }
 
-        return UserFaceData::updateOrCreate(
+        $record = UserFaceData::updateOrCreate(
             ['user_id' => $user->id],
             [
                 'driver' => 'azure',
@@ -69,6 +89,12 @@ class FaceRecognitionService
                 'last_scanned_at' => now(),
             ]
         );
+
+        if ($oldImagePath && $oldImagePath !== $snapshotPath) {
+            $this->deleteStoredFile($oldImagePath);
+        }
+
+        return $record;
     }
 
     /**
@@ -80,7 +106,8 @@ class FaceRecognitionService
         User $user,
         ?array $liveDescriptor,
         ?string $snapshotBase64,
-        bool $saveSnapshot = true
+        bool $saveSnapshot = true,
+        string $snapshotPrefix = 'attendance-snaps/'
     ): array {
         $faceData = $user->faceData;
         if (! $faceData || $faceData->status !== 'scanned') {
@@ -88,13 +115,6 @@ class FaceRecognitionService
                 'face' => 'Data wajah Anda belum terdaftar. Silakan hubungi HRD atau Super Admin untuk pendaftaran biometrik wajah.',
             ]);
         }
-
-        $snapshotPath = $saveSnapshot
-            ? $this->saveBase64Image(
-                $snapshotBase64,
-                'attendance-snaps/' . $user->id . '_' . now()->format('Ymd_His') . '.jpg'
-            )
-            : null;
 
         if ($this->activeDriver() === 'browser') {
             $enrolled = $faceData->getDescriptorVector();
@@ -121,6 +141,13 @@ class FaceRecognitionService
                 ]);
             }
 
+            $snapshotPath = $saveSnapshot
+                ? $this->saveBase64Image(
+                    $snapshotBase64,
+                    rtrim($snapshotPrefix, '/') . '/' . $user->id . '_' . now()->format('Ymd_His_u')
+                )
+                : null;
+
             return [
                 'is_identical' => true,
                 'confidence' => $confidence,
@@ -130,7 +157,13 @@ class FaceRecognitionService
         }
 
         // Adapter opsional Azure Face Verification
-        if (! $snapshotPath) {
+        $snapshotPath = $saveSnapshot
+            ? $this->saveBase64Image(
+                $snapshotBase64,
+                rtrim($snapshotPrefix, '/') . '/' . $user->id . '_' . now()->format('Ymd_His_u')
+            )
+            : null;
+        if (! $snapshotPath && ! $snapshotBase64) {
             throw ValidationException::withMessages(['face' => 'Snapshot wajah live wajib disertakan.']);
         }
 
@@ -140,6 +173,38 @@ class FaceRecognitionService
             'distance' => 0.1,
             'snapshot_path' => $snapshotPath,
         ];
+    }
+
+    public function deleteStoredFile(?string $relativePath): void
+    {
+        if (! $relativePath) {
+            return;
+        }
+        if (Storage::disk('local')->exists($relativePath)) {
+            Storage::disk('local')->delete($relativePath);
+        }
+        if (Storage::disk('public')->exists($relativePath)) {
+            Storage::disk('public')->delete($relativePath);
+        }
+    }
+
+    public function deleteUserFaceFiles(User $user, bool $includeAttendanceSnaps = false): void
+    {
+        $user->loadMissing('faceData');
+        if ($user->faceData?->image_path) {
+            $this->deleteStoredFile($user->faceData->image_path);
+        }
+
+        if ($includeAttendanceSnaps) {
+            foreach ($user->workAttendances()->whereNotNull('face_snapshot_path')->pluck('face_snapshot_path') as $path) {
+                $this->deleteStoredFile($path);
+            }
+            if (class_exists(\App\Models\OvertimeRequest::class)) {
+                foreach (\App\Models\OvertimeRequest::where('user_id', $user->id)->whereNotNull('face_snapshot_path')->pluck('face_snapshot_path') as $path) {
+                    $this->deleteStoredFile($path);
+                }
+            }
+        }
     }
 
     /**
@@ -158,7 +223,7 @@ class FaceRecognitionService
         return sqrt($sum);
     }
 
-    private function saveBase64Image(?string $base64, string $relativePath): ?string
+    private function saveBase64Image(?string $base64, string $basePathWithoutExt): ?string
     {
         if (! $base64) {
             return null;
@@ -170,9 +235,37 @@ class FaceRecognitionService
             return null;
         }
 
-        Storage::disk('local')->put($relativePath, $bytes);
+        // Kompresi otomatis ke WebP + resize max lebar 640px (mengikuti standar prodistik agar hemat disk)
+        if (function_exists('imagecreatefromstring') && function_exists('imagewebp')) {
+            $src = @imagecreatefromstring($bytes);
+            if ($src !== false) {
+                $origW = imagesx($src);
+                $dst = $src;
+                if ($origW > 640 && function_exists('imagescale')) {
+                    $scaled = @imagescale($src, 640);
+                    if ($scaled !== false) {
+                        $dst = $scaled;
+                    }
+                }
 
-        return $relativePath;
+                ob_start();
+                $ok = @imagewebp($dst, null, 82);
+                $webpBytes = ob_get_clean();
+                unset($dst, $src);
+
+                if ($ok && is_string($webpBytes) && $webpBytes !== '') {
+                    $path = "{$basePathWithoutExt}.webp";
+                    Storage::disk('local')->put($path, $webpBytes);
+
+                    return $path;
+                }
+            }
+        }
+
+        $fallbackPath = "{$basePathWithoutExt}.jpg";
+        Storage::disk('local')->put($fallbackPath, $bytes);
+
+        return $fallbackPath;
     }
 
     private function detectAzureFace(string $bytes): array

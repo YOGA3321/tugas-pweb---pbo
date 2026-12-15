@@ -199,7 +199,7 @@ export default function AdminUsers({
 
             <div className="row g-4">
                 {/* Form Tambah Karyawan */}
-                <div className="col-12 col-xl-4">
+                <div className="col-12 col-xxl-4">
                     <div className="pk-card p-3 p-md-4">
                         <div className="d-flex align-items-start gap-2 mb-3">
                             <div className="pk-icon-box pk-icon-accent">
@@ -327,7 +327,7 @@ export default function AdminUsers({
                 </div>
 
                 {/* Daftar Akun Pengguna */}
-                <div className="col-12 col-xl-8">
+                <div className="col-12 col-xxl-8">
                     <div className="pk-card p-3 p-md-4">
                         <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
                             <div>
@@ -418,7 +418,7 @@ export default function AdminUsers({
                                                     <td>
                                                         <select
                                                             className="form-select form-select-sm"
-                                                            style={{ minWidth: 160 }}
+                                                            style={{ minWidth: 140 }}
                                                             value={u.role_id}
                                                             onChange={(e) => updateRole(u, Number(e.target.value), u.status)}
                                                         >
@@ -430,7 +430,7 @@ export default function AdminUsers({
                                                     <td>
                                                         <select
                                                             className="form-select form-select-sm"
-                                                            style={{ minWidth: 100 }}
+                                                            style={{ minWidth: 90 }}
                                                             value={u.status}
                                                             disabled={isSelf}
                                                             onChange={(e) => updateRole(u, u.role_id, e.target.value)}

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AttendanceAuditLog;
 use App\Models\NationalHoliday;
 use App\Models\OfficeLocation;
+use App\Models\OvertimeRequest;
 use App\Models\WorkActivity;
 use App\Models\WorkAttendance;
 use App\Models\WorkSchedule;
@@ -29,6 +30,26 @@ class AttendanceController extends Controller
             ->whereDate('date', $today->toDateString())
             ->first();
 
+        if ($todayAttendance && $todayAttendance->hasMissedClockOut() && $todayAttendance->status !== 'Tidak Presensi Pulang') {
+            $todayAttendance->update(['status' => 'Tidak Presensi Pulang']);
+            $todayAttendance->refresh();
+        }
+
+        $todayOvertime = OvertimeRequest::with(['reviewer:id,name', 'officeLocation:id,name'])
+            ->where('user_id', $user->id)
+            ->whereDate('overtime_date', $today->toDateString())
+            ->whereIn('status', ['pending', 'approved', 'completed', 'missed_checkout'])
+            ->orderByDesc('id')
+            ->first();
+
+        if ($todayOvertime && $todayOvertime->hasMissedClockOut() && $todayOvertime->status === 'approved') {
+            $todayOvertime->update([
+                'status' => 'missed_checkout',
+                'overtime_minutes' => 0,
+            ]);
+            $todayOvertime->refresh();
+        }
+
         $schedule = WorkSchedule::where('is_active', true)->first() ?? WorkSchedule::first();
         $isWorkDay = $schedule ? $schedule->isWorkDay($today, $tz) : true;
 
@@ -51,6 +72,7 @@ class AttendanceController extends Controller
 
         return Inertia::render('Attendance/WorkTime', [
             'todayAttendance' => $todayAttendance,
+            'todayOvertime' => $todayOvertime,
             'schedule' => $schedule,
             'officeLocations' => OfficeLocation::where('is_active', true)->get(),
             'isWorkDay' => $isWorkDay && ! $holiday,
@@ -215,6 +237,11 @@ class AttendanceController extends Controller
         }
         if ($attendance->clock_out_at) {
             return back()->withErrors(['general' => 'Anda sudah melakukan Clock-Out hari ini.']);
+        }
+        if ($attendance->hasMissedClockOut()) {
+            $attendance->update(['status' => 'Tidak Presensi Pulang']);
+
+            return back()->withErrors(['general' => 'Batas presensi pulang (19:00 WIB) telah terlewat. Presensi tercatat sebagai Tidak Presensi Pulang (0 menit).']);
         }
 
         $locationData = $locService->validateAndAnalyze($user, $request->all());

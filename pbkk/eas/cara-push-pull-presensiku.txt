@@ -1,0 +1,77 @@
+================================================================================
+PANDUAN GIT (PUSH, PULL, & SOURCE CONTROL) — PRESENSIKU
+Folder Induk  : /home/yoga/tugas           (remote: origin -> tugas-pweb---pbo.git)
+Folder App    : /home/yoga/tugas/pbkk/eas/demo (remote: presensiku -> presensiku.git)
+================================================================================
+
+1. APA ARTI COMMIT DI SOURCE CONTROL ANTIGRAVITY / VS CODE?
+--------------------------------------------------------------------------------
+- Source Control di panel kiri Antigravity membaca ".git" milik folder induk
+  (/home/yoga/tugas).
+- Artinya: tombol "Commit" dan "Sync/Push" di Source Control HANYA mengirim
+  perubahan ke repo tugas utama ("origin" -> tugas-pweb---pbo.git), BUKAN ke
+  repo aplikasi "presensiku" (YOGA3321/presensiku.git).
+- Repo "presensiku" berisi isi folder "pbkk/eas/demo/" saja (terhubung memakai
+  git subtree dari folder induk /home/yoga/tugas).
+
+
+2. CARA PUSH YANG BENAR (KIRIM KE TUGAS + KE PRESENSIKU)
+--------------------------------------------------------------------------------
+Selalu jalankan dari folder induk (/home/yoga/tugas), BUKAN dari dalam demo/:
+
+  cd /home/yoga/tugas
+
+  # 1) Commit perubahan (atau boleh commit lewat Source Control Antigravity dulu)
+  git add pbkk/eas/demo
+  git commit -m "pesan commit yang jelas"
+
+  # 2) Push ke repo tugas utama (origin)
+  git push origin main
+
+  # 3) Push KHUSUS folder pbkk/eas/demo ke repo presensiku (untuk teman & Hostinger)
+  git subtree push --prefix=pbkk/eas/demo presensiku main
+
+Catatan: Sebelum push, jangan lupa jalankan "npm run build" di pbkk/eas/demo
+jika ada perubahan React/CSS, karena Hostinger Auto-Deploy tidak menjalankan
+Node/Vite build di server.
+
+
+3. CARA PULL UPDATE TEMAN DARI REPO PRESENSIKU
+--------------------------------------------------------------------------------
+Jangan menjalankan "git pull origin main" jika teman Anda hanya meng-push ke
+repo "presensiku", karena repo "origin" belum punya commit dari teman Anda.
+
+Langkah aman menarik perubahan dari teman Anda:
+1) Pastikan semua perubahan lokal sudah di-commit (git status bersih) di
+   /home/yoga/tugas.
+2) Tarik perubahan dari "presensiku/main":
+     cd /home/yoga/tugas
+     git fetch presensiku
+     git subtree pull --prefix=pbkk/eas/demo presensiku main
+
+CATATAN PENTING JIKA TIM Bekerja di 2 Mode (Subtree vs Clone Langsung):
+- Jika teman Anda meng-clone "YOGA3321/presensiku.git" langsung lalu push
+  commit baru ke presensiku/main, riwayat commit presensiku akan bercabang
+  terhadap split sebelumnya. Jika muncul pesan:
+  "refusing to merge unrelated histories" atau "non-fast-forward",
+  jangan panik dan JANGAN memakai "git push --force":
+  a) Terapkan diff terbaru teman via cherry-pick/apply ke pbkk/eas/demo, atau
+  b) Minta agen menggabungkan diff-nya dengan merge tree sehingga riwayat
+     commit teman di presensiku/main tetap utuh dan fast-forward.
+
+
+4. TIPS UNTUK TEMAN SE-TIM
+--------------------------------------------------------------------------------
+Agar tim bisa langsung clone, commit, push, dan pull biasa tanpa perintah
+subtree, teman Anda cukup meng-clone repo presensiku langsung ke folder sendiri:
+
+  git clone git@github.com:YOGA3321/presensiku.git
+  cd presensiku
+  composer install
+  npm install && npm run build
+  git pull origin main
+  git push origin main
+
+Di folder hasil clone teman Anda tersebut, "origin" sudah langsung mengarah
+ke YOGA3321/presensiku.git.
+================================================================================
