@@ -132,7 +132,7 @@ export default function AppLayout({ title, subtitle, activePath, children }: Pro
                 </span>
             </Link>
 
-            <div className="flex-grow-1 overflow-y-auto pe-1">
+            <div className="pk-sidebar-nav pe-1">
                 <div className="pk-nav-section">Utama</div>
                 <Link
                     href="/attendance"
