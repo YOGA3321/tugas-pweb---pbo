@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
-import { CheckCircle2, ScanFace, ShieldAlert, UserCheck, Users } from 'lucide-react';
+import { CheckCircle2, Cpu, ScanFace, ShieldAlert, ShieldCheck, UserCheck, Users } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import FaceScannerWidget from '@/Components/FaceScannerWidget';
 import type { CapturedFaceResult } from '@/lib/faceApi';
@@ -50,6 +50,11 @@ export default function FaceIndex({
         [manageableUsers, targetUserId]
     );
 
+    const enrolledCount = useMemo(
+        () => manageableUsers.filter((u) => u.face_data?.status === 'scanned').length,
+        [manageableUsers]
+    );
+
     const displayedFaceData: FaceSummary | null = canEnrollOthers
         ? selectedTarget?.face_data || null
         : faceData;
@@ -91,74 +96,138 @@ export default function FaceIndex({
 
     const pageTitle = canEnrollOthers ? 'Manajemen & Verifikasi Wajah' : 'Cek Kecocokan Wajah';
     const scannerTitle = canEnrollOthers
-        ? `Pindai Wajah untuk: ${selectedTarget?.name || 'Pengguna'}`
-        : 'Pindai Wajah untuk Cek Kecocokan Data Biometrik';
+        ? `Pindai Wajah: ${selectedTarget?.name || 'Pengguna'}`
+        : 'Pindai Wajah untuk Uji Biometrik';
 
     return (
-        <AppLayout title={pageTitle} activePath="/face">
+        <AppLayout
+            title={pageTitle}
+            subtitle={
+                canEnrollOthers
+                    ? 'Daftarkan, perbarui, dan uji data biometrik wajah 128D karyawan'
+                    : 'Uji kecocokan wajah Anda terhadap profil biometrik yang terdaftar'
+            }
+            activePath="/face"
+        >
             <Head title={pageTitle} />
+
+            {canEnrollOthers && (
+                <div className="row g-3 mb-4">
+                    <div className="col-6 col-md-4">
+                        <div className="pk-kpi-card">
+                            <div className="d-flex justify-content-between align-items-start mb-1">
+                                <span className="pk-kpi-label">Karyawan Terdaftar</span>
+                                <span className="pk-icon-box pk-icon-box-sm pk-icon-success">
+                                    <ShieldCheck size={16} />
+                                </span>
+                            </div>
+                            <div className="pk-kpi-value tabular-nums">
+                                {enrolledCount}{' '}
+                                <span className="fs-6 fw-normal" style={{ color: 'var(--pk-muted)' }}>/ {manageableUsers.length}</span>
+                            </div>
+                            <div className="pk-progress-track mt-2">
+                                <div
+                                    className="pk-progress-fill is-success"
+                                    style={{
+                                        width: `${manageableUsers.length > 0 ? Math.round((enrolledCount / manageableUsers.length) * 100) : 0}%`,
+                                    }}
+                                />
+                            </div>
+                        </div>
+                    </div>
+                    <div className="col-6 col-md-4">
+                        <div className="pk-kpi-card">
+                            <div className="d-flex justify-content-between align-items-start mb-1">
+                                <span className="pk-kpi-label">Belum Registrasi</span>
+                                <span className="pk-icon-box pk-icon-box-sm pk-icon-warning">
+                                    <Users size={16} />
+                                </span>
+                            </div>
+                            <div className="pk-kpi-value tabular-nums">{manageableUsers.length - enrolledCount}</div>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--pk-muted)' }}>Perlu enrollment HRD/Admin</div>
+                        </div>
+                    </div>
+                    <div className="col-12 col-md-4">
+                        <div className="pk-kpi-card">
+                            <div className="d-flex justify-content-between align-items-start mb-1">
+                                <span className="pk-kpi-label">Engine Biometrik</span>
+                                <span className="pk-icon-box pk-icon-box-sm pk-icon-accent">
+                                    <Cpu size={16} />
+                                </span>
+                            </div>
+                            <div className="pk-kpi-value text-uppercase">{activeDriver}</div>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--pk-muted)' }}>FaceAPI 128D Vector Matching</div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             <div className="row g-4">
                 <div className="col-12 col-lg-7">
-                    <FaceScannerWidget
-                        title={scannerTitle}
-                        onCaptured={setCapture}
-                    />
+                    <FaceScannerWidget title={scannerTitle} onCaptured={setCapture} />
                 </div>
 
                 <div className="col-12 col-lg-5 d-flex flex-column gap-4">
                     <div className="pk-card p-3 p-md-4">
                         <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
                             <div className="d-flex align-items-center gap-2">
-                                <ScanFace size={20} style={{ color: 'var(--pk-accent)' }} />
+                                <div className="pk-icon-box pk-icon-box-sm pk-icon-accent">
+                                    <ScanFace size={17} />
+                                </div>
                                 <h2 className="h6 fw-bold mb-0">
-                                    {canEnrollOthers ? 'Pendaftaran Biometrik (HRD & Admin)' : 'Status Profil Wajah Anda'}
+                                    {canEnrollOthers ? 'Pendaftaran Biometrik' : 'Profil Biometrik Anda'}
                                 </h2>
                             </div>
                             <span className="pk-badge-soft pk-badge-accent text-uppercase">{activeDriver}</span>
                         </div>
 
-                        {errors.face && <div className="alert alert-danger py-2 px-3 small">{errors.face}</div>}
+                        {errors.face && <div className="pk-banner pk-banner-danger mb-3">{errors.face}</div>}
 
                         {canEnrollOthers ? (
-                            <>
-                                <div className="mb-3">
-                                    <label className="form-label small fw-semibold d-flex align-items-center gap-1">
-                                        <Users size={14} /> Pilih Karyawan / Pengguna Target
-                                    </label>
-                                    <select
-                                        className="form-select"
-                                        value={targetUserId}
-                                        onChange={(e) => setTargetUserId(Number(e.target.value))}
-                                    >
-                                        {manageableUsers.map((u) => (
-                                            <option key={u.id} value={u.id}>
-                                                {u.name} {u.employee_code ? `(${u.employee_code})` : ''} — {u.face_data?.status === 'scanned' ? 'Sudah Terdaftar' : 'Belum Terdaftar'}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    {selectedTarget && (
-                                        <div className="mt-1" style={{ fontSize: '0.76rem', color: 'var(--pk-muted)' }}>
-                                            {selectedTarget.role_name} · {selectedTarget.department_name || 'Umum'} · {selectedTarget.email}
-                                        </div>
-                                    )}
-                                </div>
-                            </>
+                            <div className="mb-3">
+                                <label className="form-label small fw-semibold d-flex align-items-center gap-1">
+                                    <Users size={14} /> Pilih Karyawan / Pengguna Target
+                                </label>
+                                <select
+                                    className="form-select"
+                                    value={targetUserId}
+                                    onChange={(e) => setTargetUserId(Number(e.target.value))}
+                                >
+                                    {manageableUsers.map((u) => (
+                                        <option key={u.id} value={u.id}>
+                                            {u.name} {u.employee_code ? `(${u.employee_code})` : ''} —{' '}
+                                            {u.face_data?.status === 'scanned' ? 'Sudah Terdaftar' : 'Belum Terdaftar'}
+                                        </option>
+                                    ))}
+                                </select>
+                                {selectedTarget && (
+                                    <div className="mt-2 d-flex flex-wrap gap-1">
+                                        <span className="pk-badge-soft pk-badge-neutral">{selectedTarget.role_name}</span>
+                                        <span className="pk-badge-soft pk-badge-neutral">{selectedTarget.department_name || 'Umum'}</span>
+                                        <span className="pk-badge-soft pk-badge-neutral">{selectedTarget.email}</span>
+                                    </div>
+                                )}
+                            </div>
                         ) : (
-                            <div className="alert alert-info py-2 px-3 small d-flex align-items-start gap-2 mb-3">
-                                <ShieldAlert size={16} className="flex-shrink-0 mt-1" />
-                                <div>
-                                    Anda dapat menguji apakah wajah Anda cocok dengan data biometrik tersimpan. Pendaftaran atau pembaruan data wajah hanya dapat dilakukan oleh <strong>HRD / Super Admin</strong>.
+                            <div className="pk-banner pk-banner-info mb-3" style={{ fontSize: '0.82rem' }}>
+                                <div className="d-flex align-items-start gap-2">
+                                    <ShieldAlert size={16} className="flex-shrink-0 mt-1" style={{ color: 'var(--pk-accent)' }} />
+                                    <div>
+                                        Anda dapat menguji kecocokan wajah Anda dengan biometrik tersimpan. Pendaftaran atau pembaruan wajah hanya dilakukan oleh <strong>HRD / Super Admin</strong>.
+                                    </div>
                                 </div>
                             </div>
                         )}
 
-                        <div className="p-3 rounded-3 mb-3" style={{ background: 'var(--pk-surface-subtle)', fontSize: '0.86rem' }}>
-                            <div className="d-flex justify-content-between mb-2">
+                        <div
+                            className="p-3 rounded-3 mb-3 d-flex flex-column gap-2"
+                            style={{ background: 'var(--pk-surface-subtle)', border: '1px solid var(--pk-border)', fontSize: '0.84rem' }}
+                        >
+                            <div className="d-flex justify-content-between align-items-center">
                                 <span style={{ color: 'var(--pk-muted)' }}>Pemilik Data</span>
                                 <strong>{canEnrollOthers ? selectedTarget?.name : auth.user?.name}</strong>
                             </div>
-                            <div className="d-flex justify-content-between mb-2">
+                            <div className="d-flex justify-content-between align-items-center">
                                 <span style={{ color: 'var(--pk-muted)' }}>Status Biometrik</span>
                                 {displayedFaceData?.status === 'scanned' ? (
                                     <span className="pk-badge-soft pk-badge-success">
@@ -168,9 +237,15 @@ export default function FaceIndex({
                                     <span className="pk-badge-soft pk-badge-danger">Belum Terdaftar</span>
                                 )}
                             </div>
-                            <div className="d-flex justify-content-between">
+                            <div className="d-flex justify-content-between align-items-center">
+                                <span style={{ color: 'var(--pk-muted)' }}>Skor Kualitas</span>
+                                <strong className="tabular-nums">
+                                    {displayedFaceData?.quality_score ? `${displayedFaceData.quality_score}%` : '-'}
+                                </strong>
+                            </div>
+                            <div className="d-flex justify-content-between align-items-center">
                                 <span style={{ color: 'var(--pk-muted)' }}>Terakhir Diperbarui</span>
-                                <strong>{displayedFaceData?.last_scanned_at || '-'}</strong>
+                                <strong className="tabular-nums">{displayedFaceData?.last_scanned_at || '-'}</strong>
                             </div>
                         </div>
 
@@ -183,7 +258,7 @@ export default function FaceIndex({
                                         disabled={!capture || saving || !targetUserId}
                                     >
                                         {saving
-                                            ? 'Menyimpan Data Wajah...'
+                                            ? 'Menyimpan Biometrik...'
                                             : targetUserId === auth.user?.id
                                             ? 'Simpan / Perbarui Wajah Saya'
                                             : `Daftarkan Wajah ${selectedTarget?.name || 'Karyawan'}`}
@@ -193,7 +268,7 @@ export default function FaceIndex({
                                 {faceData?.status === 'scanned' && (
                                     <button
                                         type="button"
-                                        className="btn btn-outline-secondary w-100 py-2 d-flex align-items-center justify-content-center gap-2"
+                                        className="btn pk-btn-ghost w-100 py-2 d-flex align-items-center justify-content-center gap-2"
                                         disabled={!capture || saving}
                                         onClick={handleVerifyTest}
                                     >
@@ -210,10 +285,10 @@ export default function FaceIndex({
                                 onClick={handleVerifyTest}
                             >
                                 <UserCheck size={16} />
-                                {saving ? 'Memverifikasi Wajah...' : 'Cek Apakah Wajah Saya Cocok'}
+                                {saving ? 'Memverifikasi Wajah...' : 'Cek Kecocokan Wajah Saya'}
                             </button>
                         ) : (
-                            <div className="alert alert-warning mb-0 py-2 px-3 small">
+                            <div className="pk-banner pk-banner-warning" style={{ fontSize: '0.82rem' }}>
                                 Data wajah Anda belum terdaftar. Silakan temui <strong>HRD / Super Admin</strong> untuk pendaftaran wajah pertama kali.
                             </div>
                         )}

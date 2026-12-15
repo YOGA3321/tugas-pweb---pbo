@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle, Clock, Globe, MapPin, Monitor, ScanFace, User, X } from 'lucide-react';
 import type { WorkAttendance } from '@/types';
 
 interface Props {
@@ -8,10 +8,6 @@ interface Props {
     onClose: () => void;
 }
 
-/**
- * Popover / Modal Catatan Kehadiran lengkap dengan Mini Map OpenStreetMap, Koordinat, IP & User Agent.
- * Terinspirasi langsung dari referensi desain myITS Academics.
- */
 export default function AttendanceDetailModal({ attendance, onClose }: Props) {
     const miniMapRef = useRef<HTMLDivElement | null>(null);
 
@@ -51,9 +47,10 @@ export default function AttendanceDetailModal({ attendance, onClose }: Props) {
                 .bindPopup('Lokasi Clock-Out');
         }
 
-        setTimeout(() => map.invalidateSize(), 150);
+        const timer = setTimeout(() => map.invalidateSize(), 180);
 
         return () => {
+            clearTimeout(timer);
             map.remove();
         };
     }, [attendance]);
@@ -61,84 +58,121 @@ export default function AttendanceDetailModal({ attendance, onClose }: Props) {
     if (!attendance) return null;
 
     return (
-        <div
-            className="modal d-block"
-            style={{ backgroundColor: 'rgba(9, 9, 11, 0.5)', zIndex: 1055 }}
-            onClick={onClose}
-        >
-            <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
-                <div className="modal-content pk-card border-0 p-3">
-                    <div className="d-flex justify-content-between align-items-center pb-2 mb-3 border-bottom">
-                        <h3 className="h6 fw-bold mb-0">Catatan Kehadiran</h3>
-                        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onClose}>
-                            <X size={15} />
-                        </button>
+        <div className="pk-modal-backdrop" onClick={onClose}>
+            <div className="pk-modal-panel p-4" style={{ maxWidth: 500 }} onClick={(e) => e.stopPropagation()}>
+                <div className="d-flex justify-content-between align-items-start gap-2 pb-3 mb-3" style={{ borderBottom: '1px solid var(--pk-border)' }}>
+                    <div>
+                        <div className="d-flex align-items-center gap-2 mb-1">
+                            <h3 className="h6 fw-bold mb-0">Detail Catatan Kehadiran</h3>
+                            <span className={`pk-badge-soft ${attendance.work_type === 'WFO' ? 'pk-badge-success' : 'pk-badge-warning'}`}>
+                                {attendance.work_type}
+                            </span>
+                            <span className={`pk-badge-soft ${attendance.status === 'Hadir' ? 'pk-badge-success' : 'pk-badge-warning'}`}>
+                                {attendance.status}
+                            </span>
+                        </div>
+                        <div className="tabular-nums" style={{ fontSize: '0.78rem', color: 'var(--pk-muted)' }}>
+                            Tanggal {attendance.date} · Durasi {attendance.work_duration_label}
+                        </div>
                     </div>
+                    <button type="button" className="btn pk-btn-ghost btn-sm p-1" onClick={onClose} aria-label="Tutup modal">
+                        <X size={16} />
+                    </button>
+                </div>
 
-                    <div className="d-flex flex-column gap-2" style={{ fontSize: '0.84rem' }}>
-                        <div>
-                            <div style={{ fontSize: '0.73rem', color: 'var(--pk-muted)' }}>Pencatat</div>
-                            <div className="fw-semibold">{attendance.user?.name || 'Sistem Face Recognition'}</div>
-                        </div>
-
-                        <div>
-                            <div style={{ fontSize: '0.73rem', color: 'var(--pk-muted)' }}>Waktu Presensi</div>
-                            <div className="fw-semibold tabular-nums">
-                                {attendance.date} · Masuk {attendance.clock_in_at ? new Date(attendance.clock_in_at).toLocaleTimeString('id-ID') : '-'}
-                                {attendance.clock_out_at && ` · Pulang ${new Date(attendance.clock_out_at).toLocaleTimeString('id-ID')}`}
-                            </div>
-                        </div>
-
-                        <div>
-                            <div style={{ fontSize: '0.73rem', color: 'var(--pk-muted)' }}>Melalui</div>
-                            <div className="fw-semibold tabular-nums">
-                                {attendance.work_type} ({attendance.location_label})
-                                {attendance.latitude !== null && attendance.longitude !== null && (
-                                    <div style={{ fontSize: '0.78rem', color: 'var(--pk-muted)' }}>
-                                        {attendance.latitude.toFixed(7)}, {attendance.longitude.toFixed(7)} (±{attendance.accuracy_meters ?? 0}m)
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-
-                        {attendance.latitude !== null && attendance.longitude !== null && (
-                            <div ref={miniMapRef} className="pk-map-box my-1" style={{ height: 175 }} />
-                        )}
-
-                        {attendance.location_address && (
+                {attendance.is_location_suspicious && (
+                    <div className="pk-banner pk-banner-danger mb-3">
+                        <div className="d-flex align-items-start gap-2" style={{ fontSize: '0.8rem' }}>
+                            <AlertTriangle size={16} className="flex-shrink-0 mt-1" />
                             <div>
-                                <div style={{ fontSize: '0.73rem', color: 'var(--pk-muted)' }}>Alamat Terdeteksi (OSM)</div>
-                                <div>{attendance.location_address}</div>
-                            </div>
-                        )}
-
-                        <div className="row g-2 pt-1">
-                            <div className="col-6">
-                                <div style={{ fontSize: '0.73rem', color: 'var(--pk-muted)' }}>Alamat IP</div>
-                                <div className="fw-semibold tabular-nums">{attendance.ip_address || '-'}</div>
-                            </div>
-                            <div className="col-6">
-                                <div style={{ fontSize: '0.73rem', color: 'var(--pk-muted)' }}>Verifikasi Wajah</div>
-                                <div className="fw-semibold tabular-nums">
-                                    {attendance.face_confidence !== null ? `${attendance.face_confidence}% Cocok` : 'Manual/Seed'}
-                                </div>
+                                <strong>Anomali Lokasi Terdeteksi:</strong> {attendance.suspicion_reason}
                             </div>
                         </div>
+                    </div>
+                )}
 
-                        <div>
-                            <div style={{ fontSize: '0.73rem', color: 'var(--pk-muted)' }}>User Agent</div>
-                            <div className="text-break" style={{ fontSize: '0.78rem' }}>{attendance.user_agent || '-'}</div>
+                <div className="row g-2 mb-3" style={{ fontSize: '0.82rem' }}>
+                    <div className="col-6">
+                        <div className="p-2 px-3 rounded-3 h-100" style={{ background: 'var(--pk-surface-subtle)' }}>
+                            <div className="d-flex align-items-center gap-1 mb-1" style={{ fontSize: '0.71rem', color: 'var(--pk-muted)' }}>
+                                <User size={12} /> Pencatat
+                            </div>
+                            <div className="fw-semibold text-truncate">{attendance.user?.name || 'Sistem Biometrik'}</div>
                         </div>
+                    </div>
+                    <div className="col-6">
+                        <div className="p-2 px-3 rounded-3 h-100" style={{ background: 'var(--pk-surface-subtle)' }}>
+                            <div className="d-flex align-items-center gap-1 mb-1" style={{ fontSize: '0.71rem', color: 'var(--pk-muted)' }}>
+                                <Clock size={12} /> Masuk / Pulang
+                            </div>
+                            <div className="fw-semibold tabular-nums">
+                                {attendance.clock_in_at ? new Date(attendance.clock_in_at).toLocaleTimeString('id-ID') : '-'}
+                                {' · '}
+                                {attendance.clock_out_at ? new Date(attendance.clock_out_at).toLocaleTimeString('id-ID') : 'Aktif'}
+                            </div>
+                        </div>
+                    </div>
+                    <div className="col-6">
+                        <div className="p-2 px-3 rounded-3 h-100" style={{ background: 'var(--pk-surface-subtle)' }}>
+                            <div className="d-flex align-items-center gap-1 mb-1" style={{ fontSize: '0.71rem', color: 'var(--pk-muted)' }}>
+                                <Globe size={12} /> Alamat IP
+                            </div>
+                            <div className="fw-semibold tabular-nums">{attendance.ip_address || '-'}</div>
+                        </div>
+                    </div>
+                    <div className="col-6">
+                        <div className="p-2 px-3 rounded-3 h-100" style={{ background: 'var(--pk-surface-subtle)' }}>
+                            <div className="d-flex align-items-center gap-1 mb-1" style={{ fontSize: '0.71rem', color: 'var(--pk-muted)' }}>
+                                <ScanFace size={12} /> Verifikasi Wajah
+                            </div>
+                            <div className="fw-semibold tabular-nums">
+                                {attendance.face_confidence !== null ? `${attendance.face_confidence}% Cocok` : 'Manual / Seed'}
+                            </div>
+                        </div>
+                    </div>
+                </div>
 
-                        {attendance.is_location_suspicious && (
-                            <div className="alert alert-danger py-2 px-3 mb-0 mt-1 d-flex align-items-start gap-2" style={{ fontSize: '0.78rem' }}>
-                                <AlertTriangle size={16} className="flex-shrink-0 mt-1" />
-                                <div>
-                                    <strong>Anomali Lokasi:</strong> {attendance.suspicion_reason}
-                                </div>
+                {attendance.latitude !== null && attendance.longitude !== null && (
+                    <div className="mb-3">
+                        <div className="d-flex justify-content-between align-items-center mb-1" style={{ fontSize: '0.75rem', color: 'var(--pk-muted)' }}>
+                            <span className="d-inline-flex align-items-center gap-1 fw-semibold">
+                                <MapPin size={13} /> {attendance.location_label || 'Koordinat GPS'}
+                            </span>
+                            <span className="tabular-nums">
+                                {attendance.latitude.toFixed(6)}, {attendance.longitude.toFixed(6)} (±{attendance.accuracy_meters ?? 0}m)
+                            </span>
+                        </div>
+                        <div ref={miniMapRef} className="pk-map-box" style={{ height: 185 }} />
+                        {attendance.location_address && (
+                            <div className="mt-2" style={{ fontSize: '0.78rem', color: 'var(--pk-text-secondary)' }}>
+                                {attendance.location_address}
                             </div>
                         )}
                     </div>
+                )}
+
+                {attendance.activity && (
+                    <div className="p-3 rounded-3 mb-3" style={{ background: 'var(--pk-surface-subtle)', border: '1px solid var(--pk-border)', fontSize: '0.8rem' }}>
+                        <div className="fw-semibold mb-1">Rencana Kerja</div>
+                        <div className="mb-2" style={{ color: 'var(--pk-text-secondary)' }}>
+                            {attendance.activity.plan_description}
+                        </div>
+                        {attendance.activity.realisasi_description && (
+                            <>
+                                <div className="fw-semibold mb-1 pt-2" style={{ borderTop: '1px solid var(--pk-border)' }}>
+                                    Realisasi Pekerjaan
+                                </div>
+                                <div style={{ color: 'var(--pk-text-secondary)' }}>
+                                    {attendance.activity.realisasi_description}
+                                </div>
+                            </>
+                        )}
+                    </div>
+                )}
+
+                <div className="d-flex align-items-start gap-2" style={{ fontSize: '0.74rem', color: 'var(--pk-muted)' }}>
+                    <Monitor size={14} className="flex-shrink-0 mt-1" />
+                    <div className="text-break">{attendance.user_agent || '-'}</div>
                 </div>
             </div>
         </div>

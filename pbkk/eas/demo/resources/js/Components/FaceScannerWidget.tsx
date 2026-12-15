@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, CheckCircle2, RefreshCw, VideoOff } from 'lucide-react';
+import { Camera, CheckCircle2, RefreshCw, ScanFace, ShieldCheck, Sparkles, VideoOff } from 'lucide-react';
 import { captureFaceFromVideo, ensureFaceModelsLoaded, type CapturedFaceResult } from '@/lib/faceApi';
 
 interface Props {
@@ -49,7 +49,7 @@ export default function FaceScannerWidget({
         } catch (err: unknown) {
             setErrorMsg(
                 err instanceof Error
-                    ? `Kamera tidak dapat diakses (${err.message}). Izinkan kamera di browser.`
+                    ? `Kamera tidak dapat diakses (${err.message}). Izinkan akses kamera di browser.`
                     : 'Kamera gagal diakses.'
             );
         } finally {
@@ -86,37 +86,61 @@ export default function FaceScannerWidget({
 
     return (
         <div className={embedded ? '' : 'pk-card p-3 p-md-4'}>
-            <div className="d-flex justify-content-between align-items-center gap-2 mb-3">
-                <div>
-                    {title && <h2 className="h6 fw-bold mb-1">{title}</h2>}
-                    <div style={{ fontSize: '0.78rem', color: 'var(--pk-muted)' }}>
-                        Ekstraksi vektor wajah 128D langsung di browser (aman di Shared Hosting).
-                    </div>
+            {(title || captured) && (
+                <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                    {title ? (
+                        <div className="d-flex align-items-start gap-2">
+                            <div className="pk-icon-box pk-icon-accent">
+                                <ScanFace size={18} />
+                            </div>
+                            <div>
+                                <h2 className="h6 fw-bold mb-0">{title}</h2>
+                                <div style={{ fontSize: '0.78rem', color: 'var(--pk-muted)' }}>
+                                    Ekstraksi vektor biometrik 128D secara lokal di perangkat Anda
+                                </div>
+                            </div>
+                        </div>
+                    ) : (
+                        <div style={{ fontSize: '0.78rem', color: 'var(--pk-muted)' }}>
+                            Posisikan wajah di dalam bingkai oval dengan pencahayaan cukup.
+                        </div>
+                    )}
+                    {captured && (
+                        <span className="pk-badge-soft pk-badge-success">
+                            <CheckCircle2 size={14} /> Wajah Terkunci ({captured.qualityScore}%)
+                        </span>
+                    )}
                 </div>
-                {captured && (
-                    <span className="pk-badge-soft pk-badge-success">
-                        <CheckCircle2 size={14} /> Wajah Siap ({captured.qualityScore}%)
-                    </span>
-                )}
-            </div>
+            )}
 
             {errorMsg && (
-                <div className="alert alert-warning py-2 px-3 rounded-3 mb-3" style={{ fontSize: '0.82rem' }}>
+                <div className="pk-banner pk-banner-warning mb-3" style={{ fontSize: '0.82rem' }}>
                     {errorMsg}
                 </div>
             )}
 
             {captured ? (
                 <div>
-                    <img
-                        src={captured.snapshotBase64}
-                        alt="Face Snapshot"
-                        className="pk-video-frame mb-3"
-                        style={{ transform: 'none' }}
-                    />
+                    <div className="pk-scanner-stage mb-3">
+                        <img
+                            src={captured.snapshotBase64}
+                            alt="Face Snapshot"
+                            className="pk-video-frame"
+                            style={{ transform: 'none' }}
+                        />
+                        <div
+                            className="position-absolute bottom-0 start-0 end-0 p-2 px-3 d-flex justify-content-between align-items-center"
+                            style={{ background: 'linear-gradient(transparent, rgba(9, 11, 16, 0.85))', color: '#fff', fontSize: '0.78rem' }}
+                        >
+                            <span className="d-inline-flex align-items-center gap-1 fw-semibold">
+                                <ShieldCheck size={15} style={{ color: '#4ade80' }} /> Vektor 128D Siap Diverifikasi
+                            </span>
+                            <span className="tabular-nums opacity-75">Skor {captured.qualityScore}%</span>
+                        </div>
+                    </div>
                     <button
                         type="button"
-                        className="btn btn-outline-secondary btn-sm w-100 d-flex align-items-center justify-content-center gap-2"
+                        className="btn pk-btn-ghost btn-sm w-100 py-2 d-flex align-items-center justify-content-center gap-2"
                         onClick={handleRetake}
                     >
                         <RefreshCw size={14} /> Ambil Ulang Foto Wajah
@@ -124,21 +148,56 @@ export default function FaceScannerWidget({
                 </div>
             ) : (
                 <div>
-                    <div className="position-relative mb-3">
+                    <div className="pk-scanner-stage mb-3">
                         <video ref={videoRef} playsInline muted className="pk-video-frame" />
+
+                        {cameraActive && (
+                            <>
+                                <div className="pk-scanner-overlay">
+                                    <div className="pk-face-oval">
+                                        <div className="pk-scan-beam" />
+                                    </div>
+                                </div>
+                                <div
+                                    className="position-absolute top-0 start-0 m-2 px-2 py-1 rounded-pill d-inline-flex align-items-center gap-1"
+                                    style={{ background: 'rgba(9, 11, 16, 0.68)', color: '#fff', fontSize: '0.72rem' }}
+                                >
+                                    <span className="pk-dot pk-dot-pulse" style={{ backgroundColor: '#22c55e' }} />
+                                    Kamera Aktif
+                                </div>
+                                <div
+                                    className="position-absolute bottom-0 start-0 end-0 text-center py-2 px-3"
+                                    style={{ background: 'linear-gradient(transparent, rgba(9, 11, 16, 0.78))', color: 'rgba(255,255,255,0.88)', fontSize: '0.76rem' }}
+                                >
+                                    Hadapkan wajah lurus ke kamera &amp; pastikan cahaya merata
+                                </div>
+                            </>
+                        )}
+
                         {!cameraActive && (
                             <div
-                                className="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white rounded-3"
-                                style={{ background: 'rgba(15, 23, 42, 0.78)' }}
+                                className="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white p-4 text-center"
+                                style={{
+                                    background: 'radial-gradient(circle at 50% 35%, rgba(14, 165, 233, 0.18), rgba(9, 11, 16, 0.92))',
+                                }}
                             >
-                                <VideoOff size={32} className="mb-2 opacity-75" />
-                                <div className="small mb-3">Kamera belum diaktifkan</div>
+                                <div
+                                    className="rounded-circle d-flex align-items-center justify-content-center mb-3"
+                                    style={{ width: 64, height: 64, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.14)' }}
+                                >
+                                    <VideoOff size={28} className="opacity-75" />
+                                </div>
+                                <div className="fw-semibold mb-1">Pemindai Wajah Siaga</div>
+                                <div className="small mb-3" style={{ color: 'rgba(226, 232, 240, 0.72)', maxWidth: 280 }}>
+                                    Aktifkan kamera untuk memindai biometrik wajah 128-dimensi secara instan.
+                                </div>
                                 <button
                                     type="button"
-                                    className="btn pk-btn-primary btn-sm px-3"
+                                    className="btn pk-btn-primary btn-sm px-4 py-2 d-inline-flex align-items-center gap-2"
                                     onClick={startCamera}
                                     disabled={loadingModel}
                                 >
+                                    <Sparkles size={15} />
                                     {loadingModel ? 'Memuat Model AI...' : 'Aktifkan Kamera Wajah'}
                                 </button>
                             </div>
@@ -148,12 +207,12 @@ export default function FaceScannerWidget({
                     {cameraActive && (
                         <button
                             type="button"
-                            className="btn pk-btn-primary w-100 d-flex align-items-center justify-content-center gap-2"
+                            className="btn pk-btn-primary w-100 py-2 d-flex align-items-center justify-content-center gap-2"
                             onClick={handleCapture}
                             disabled={processing}
                         >
                             <Camera size={16} />
-                            {processing ? 'Menganalisis Wajah 128D...' : 'Pindai & Kunci Wajah'}
+                            {processing ? 'Menganalisis Vektor Wajah 128D...' : 'Pindai & Kunci Wajah'}
                         </button>
                     )}
                 </div>

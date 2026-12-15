@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { Eye, EyeOff, Pencil, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, Pencil, RotateCcw, ScanFace, Search, Trash2, UserCheck, UserPlus, Users, X } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import type { Department, Role, SharedPageProps } from '@/types';
 
@@ -17,6 +17,11 @@ interface UserRow {
     role?: Role;
     department?: Department;
     face_data?: { status: string } | null;
+}
+
+function getInitials(name: string): string {
+    const parts = name.trim().split(/\s+/);
+    return parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
 }
 
 export default function AdminUsers({
@@ -36,6 +41,8 @@ export default function AdminUsers({
     const [editingUser, setEditingUser] = useState<UserRow | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
     const [deleting, setDeleting] = useState(false);
+    const [search, setSearch] = useState('');
+    const [faceFilter, setFaceFilter] = useState<'all' | 'enrolled' | 'missing'>('all');
 
     const form = useForm({
         name: '',
@@ -59,6 +66,31 @@ export default function AdminUsers({
         status: 'active',
         password: '',
     });
+
+    const stats = useMemo(() => {
+        const active = users.filter((u) => u.status === 'active').length;
+        const enrolled = users.filter((u) => u.face_data?.status === 'scanned').length;
+        return {
+            total: users.length,
+            active,
+            enrolled,
+            missingFace: users.length - enrolled,
+        };
+    }, [users]);
+
+    const filteredUsers = useMemo(() => {
+        return users.filter((u) => {
+            const hasFace = u.face_data?.status === 'scanned';
+            if (faceFilter === 'enrolled' && !hasFace) return false;
+            if (faceFilter === 'missing' && hasFace) return false;
+            if (search.trim()) {
+                const q = search.toLowerCase();
+                const text = `${u.name} ${u.email} ${u.employee_code || ''} ${u.position || ''} ${u.role?.name || ''} ${u.department?.name || ''}`.toLowerCase();
+                if (!text.includes(q)) return false;
+            }
+            return true;
+        });
+    }, [users, search, faceFilter]);
 
     const createUser = (e: React.FormEvent) => {
         e.preventDefault();
@@ -114,159 +146,358 @@ export default function AdminUsers({
     };
 
     return (
-        <AppLayout title="Manajemen Karyawan & Wajah" activePath="/admin/users">
+        <AppLayout
+            title="Manajemen Karyawan & Biometrik"
+            subtitle="Kelola akun karyawan, peran akses, status aktif, dan pendaftaran wajah AI"
+            activePath="/admin/users"
+        >
             <Head title="Karyawan" />
 
+            {/* KPI Summary Strip */}
+            <div className="row g-3 mb-4">
+                <div className="col-6 col-xl-3">
+                    <div className="pk-kpi-card">
+                        <div className="d-flex justify-content-between align-items-start mb-1">
+                            <span className="pk-kpi-label">Total Karyawan</span>
+                            <span className="pk-icon-box pk-icon-box-sm pk-icon-accent"><Users size={16} /></span>
+                        </div>
+                        <div className="pk-kpi-value tabular-nums">{stats.total}</div>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--pk-muted)' }}>Terdaftar di sistem</div>
+                    </div>
+                </div>
+                <div className="col-6 col-xl-3">
+                    <div className="pk-kpi-card">
+                        <div className="d-flex justify-content-between align-items-start mb-1">
+                            <span className="pk-kpi-label">Akun Aktif</span>
+                            <span className="pk-icon-box pk-icon-box-sm pk-icon-success"><UserCheck size={16} /></span>
+                        </div>
+                        <div className="pk-kpi-value tabular-nums">{stats.active}</div>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--pk-muted)' }}>{stats.total - stats.active} nonaktif</div>
+                    </div>
+                </div>
+                <div className="col-6 col-xl-3">
+                    <div className="pk-kpi-card">
+                        <div className="d-flex justify-content-between align-items-start mb-1">
+                            <span className="pk-kpi-label">Wajah Terdaftar</span>
+                            <span className="pk-icon-box pk-icon-box-sm pk-icon-success"><CheckCircle2 size={16} /></span>
+                        </div>
+                        <div className="pk-kpi-value tabular-nums">{stats.enrolled}</div>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--pk-muted)' }}>Siap presensi 128D</div>
+                    </div>
+                </div>
+                <div className="col-6 col-xl-3">
+                    <div className="pk-kpi-card">
+                        <div className="d-flex justify-content-between align-items-start mb-1">
+                            <span className="pk-kpi-label">Belum Registrasi Wajah</span>
+                            <span className="pk-icon-box pk-icon-box-sm pk-icon-warning"><ScanFace size={16} /></span>
+                        </div>
+                        <div className="pk-kpi-value tabular-nums">{stats.missingFace}</div>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--pk-muted)' }}>Perlu enrollment HRD/Admin</div>
+                    </div>
+                </div>
+            </div>
+
             <div className="row g-4">
+                {/* Form Tambah Karyawan */}
                 <div className="col-12 col-xl-4">
                     <div className="pk-card p-3 p-md-4">
-                        <h2 className="h6 fw-bold mb-3">Tambah Karyawan Baru</h2>
-                        <form onSubmit={createUser} className="d-flex flex-column gap-2">
-                            <input type="text" className="form-control form-control-sm" placeholder="Nama Lengkap" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} required />
-                            <input type="email" className="form-control form-control-sm" placeholder="Email" value={form.data.email} onChange={(e) => form.setData('email', e.target.value)} required />
-                            <input type="text" className="form-control form-control-sm" placeholder="NIP / NRP" value={form.data.employee_code} onChange={(e) => form.setData('employee_code', e.target.value)} required />
-                            <input type="text" className="form-control form-control-sm" placeholder="No. HP (Opsional)" value={form.data.phone} onChange={(e) => form.setData('phone', e.target.value)} />
-                            <input type="text" className="form-control form-control-sm" placeholder="Jabatan" value={form.data.position} onChange={(e) => form.setData('position', e.target.value)} />
-                            <div className="row g-2">
-                                <div className="col-6">
-                                    <select className="form-select form-select-sm" value={form.data.role_id} onChange={(e) => form.setData('role_id', Number(e.target.value))}>
-                                        {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                                    </select>
-                                </div>
-                                <div className="col-6">
-                                    <select className="form-select form-select-sm" value={form.data.department_id} onChange={(e) => form.setData('department_id', Number(e.target.value))}>
-                                        {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                                    </select>
+                        <div className="d-flex align-items-start gap-2 mb-3">
+                            <div className="pk-icon-box pk-icon-accent">
+                                <UserPlus size={18} />
+                            </div>
+                            <div>
+                                <h2 className="h6 fw-bold mb-0">Tambah Karyawan Baru</h2>
+                                <div style={{ fontSize: '0.76rem', color: 'var(--pk-muted)' }}>
+                                    Kuota cuti tahunan otomatis dibuat untuk akun baru
                                 </div>
                             </div>
-                            <div className="input-group input-group-sm">
+                        </div>
+
+                        <form onSubmit={createUser} className="d-flex flex-column gap-3">
+                            <div>
+                                <label className="form-label small fw-semibold mb-1">Nama Lengkap</label>
                                 <input
-                                    type={showInitPassword ? 'text' : 'password'}
-                                    className="form-control form-control-sm"
-                                    placeholder="Password Awal"
-                                    value={form.data.password}
-                                    onChange={(e) => form.setData('password', e.target.value)}
+                                    type="text"
+                                    className={`form-control form-control-sm ${form.errors.name ? 'is-invalid' : ''}`}
+                                    placeholder="Contoh: Raka Mahendra"
+                                    value={form.data.name}
+                                    onChange={(e) => form.setData('name', e.target.value)}
                                     required
                                 />
-                                <button
-                                    type="button"
-                                    className="btn btn-outline-secondary d-inline-flex align-items-center"
-                                    onClick={() => setShowInitPassword((v) => !v)}
-                                    aria-label={showInitPassword ? 'Sembunyikan password' : 'Lihat password'}
-                                >
-                                    {showInitPassword ? <EyeOff size={14} /> : <Eye size={14} />}
-                                </button>
+                                {form.errors.name && <div className="invalid-feedback">{form.errors.name}</div>}
                             </div>
-                            <button type="submit" className="btn pk-btn-primary btn-sm py-2 mt-1" disabled={form.processing}>Simpan Pengguna</button>
+                            <div>
+                                <label className="form-label small fw-semibold mb-1">Email Perusahaan</label>
+                                <input
+                                    type="email"
+                                    className={`form-control form-control-sm ${form.errors.email ? 'is-invalid' : ''}`}
+                                    placeholder="nama@presensiku.test"
+                                    value={form.data.email}
+                                    onChange={(e) => form.setData('email', e.target.value)}
+                                    required
+                                />
+                                {form.errors.email && <div className="invalid-feedback">{form.errors.email}</div>}
+                            </div>
+                            <div className="row g-2">
+                                <div className="col-6">
+                                    <label className="form-label small fw-semibold mb-1">NIP / NRP</label>
+                                    <input
+                                        type="text"
+                                        className={`form-control form-control-sm tabular-nums ${form.errors.employee_code ? 'is-invalid' : ''}`}
+                                        placeholder="EMP-005"
+                                        value={form.data.employee_code}
+                                        onChange={(e) => form.setData('employee_code', e.target.value)}
+                                        required
+                                    />
+                                    {form.errors.employee_code && <div className="invalid-feedback">{form.errors.employee_code}</div>}
+                                </div>
+                                <div className="col-6">
+                                    <label className="form-label small fw-semibold mb-1">Jabatan</label>
+                                    <input
+                                        type="text"
+                                        className="form-control form-control-sm"
+                                        placeholder="Frontend Engineer"
+                                        value={form.data.position}
+                                        onChange={(e) => form.setData('position', e.target.value)}
+                                    />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="form-label small fw-semibold mb-1">No. HP (Opsional)</label>
+                                <input
+                                    type="text"
+                                    className="form-control form-control-sm"
+                                    placeholder="0812..."
+                                    value={form.data.phone}
+                                    onChange={(e) => form.setData('phone', e.target.value)}
+                                />
+                            </div>
+                            <div className="row g-2">
+                                <div className="col-6">
+                                    <label className="form-label small fw-semibold mb-1">Role Akses</label>
+                                    <select
+                                        className="form-select form-select-sm"
+                                        value={form.data.role_id}
+                                        onChange={(e) => form.setData('role_id', Number(e.target.value))}
+                                    >
+                                        {roles.map((r) => (
+                                            <option key={r.id} value={r.id}>{r.name}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="col-6">
+                                    <label className="form-label small fw-semibold mb-1">Departemen</label>
+                                    <select
+                                        className="form-select form-select-sm"
+                                        value={form.data.department_id}
+                                        onChange={(e) => form.setData('department_id', Number(e.target.value))}
+                                    >
+                                        {departments.map((d) => (
+                                            <option key={d.id} value={d.id}>{d.name}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label className="form-label small fw-semibold mb-1">Kata Sandi Awal</label>
+                                <div className="input-group input-group-sm">
+                                    <input
+                                        type={showInitPassword ? 'text' : 'password'}
+                                        className="form-control form-control-sm"
+                                        placeholder="Password Awal"
+                                        value={form.data.password}
+                                        onChange={(e) => form.setData('password', e.target.value)}
+                                        required
+                                    />
+                                    <button
+                                        type="button"
+                                        className="btn pk-btn-ghost d-inline-flex align-items-center px-2"
+                                        onClick={() => setShowInitPassword((v) => !v)}
+                                        aria-label={showInitPassword ? 'Sembunyikan password' : 'Lihat password'}
+                                    >
+                                        {showInitPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                                    </button>
+                                </div>
+                            </div>
+                            <button type="submit" className="btn pk-btn-primary btn-sm py-2 mt-1" disabled={form.processing}>
+                                {form.processing ? 'Menyimpan...' : '+ Simpan Pengguna Baru'}
+                            </button>
                         </form>
                     </div>
                 </div>
 
+                {/* Daftar Akun Pengguna */}
                 <div className="col-12 col-xl-8">
                     <div className="pk-card p-3 p-md-4">
-                        <h2 className="h6 fw-bold mb-3">Daftar Akun Pengguna ({users.length})</h2>
+                        <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                            <div>
+                                <h2 className="h6 fw-bold mb-0">Daftar Akun Pengguna</h2>
+                                <div style={{ fontSize: '0.78rem', color: 'var(--pk-muted)' }}>
+                                    Menampilkan {filteredUsers.length} dari {users.length} karyawan
+                                </div>
+                            </div>
+                            <div className="d-flex flex-wrap align-items-center gap-2">
+                                <div className="input-group input-group-sm" style={{ width: 210 }}>
+                                    <span className="input-group-text"><Search size={13} /></span>
+                                    <input
+                                        type="text"
+                                        className="form-control form-control-sm"
+                                        placeholder="Cari nama, NIP, email..."
+                                        value={search}
+                                        onChange={(e) => setSearch(e.target.value)}
+                                    />
+                                </div>
+                                <div className="d-flex gap-1">
+                                    <button
+                                        type="button"
+                                        className={`pk-chip-btn ${faceFilter === 'all' ? 'active' : ''}`}
+                                        onClick={() => setFaceFilter('all')}
+                                    >
+                                        Semua
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`pk-chip-btn ${faceFilter === 'enrolled' ? 'active' : ''}`}
+                                        onClick={() => setFaceFilter('enrolled')}
+                                    >
+                                        Terdaftar
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`pk-chip-btn ${faceFilter === 'missing' ? 'active' : ''}`}
+                                        onClick={() => setFaceFilter('missing')}
+                                    >
+                                        Belum Wajah
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
                         <div className="table-responsive">
-                            <table className="table align-middle mb-0" style={{ fontSize: '0.84rem' }}>
+                            <table className="table pk-table align-middle">
                                 <thead>
                                     <tr>
                                         <th>Karyawan</th>
                                         <th>Role</th>
                                         <th>Status</th>
-                                        <th>Wajah AI</th>
+                                        <th>Biometrik Wajah</th>
                                         <th>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {users.map((u) => {
-                                        const isSelf = u.id === currentUserId;
-                                        return (
-                                            <tr key={u.id}>
-                                                <td>
-                                                    <div className="fw-semibold d-flex align-items-center gap-1 flex-wrap">
-                                                        <span>{u.name}</span>
-                                                        {isSelf && <span className="pk-badge-soft pk-badge-accent">Anda</span>}
-                                                    </div>
-                                                    <div style={{ fontSize: '0.74rem', color: 'var(--pk-muted)' }}>
-                                                        {u.employee_code} · {u.email}
-                                                    </div>
-                                                </td>
-                                                <td>
-                                                    <select
-                                                        className="form-select form-select-sm"
-                                                        style={{ minWidth: 155 }}
-                                                        value={u.role_id}
-                                                        onChange={(e) => updateRole(u, Number(e.target.value), u.status)}
-                                                    >
-                                                        {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                                                    </select>
-                                                </td>
-                                                <td>
-                                                    <select
-                                                        className="form-select form-select-sm"
-                                                        style={{ minWidth: 94 }}
-                                                        value={u.status}
-                                                        disabled={isSelf}
-                                                        onChange={(e) => updateRole(u, u.role_id, e.target.value)}
-                                                    >
-                                                        <option value="active">Active</option>
-                                                        <option value="inactive">Inactive</option>
-                                                    </select>
-                                                </td>
-                                                <td>
-                                                    {u.face_data?.status === 'scanned' ? (
-                                                        <div className="d-flex flex-wrap align-items-center gap-1">
-                                                            <span className="pk-badge-soft pk-badge-success">Terdaftar</span>
-                                                            <Link
-                                                                href={`/face?user_id=${u.id}`}
-                                                                className="btn btn-outline-primary btn-sm py-0 px-2"
-                                                            >
-                                                                Perbarui
-                                                            </Link>
+                                    {filteredUsers.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={5}>
+                                                <div className="pk-empty-state py-4">
+                                                    <div className="pk-empty-icon"><Users size={22} /></div>
+                                                    <div className="small fw-semibold">Tidak ada karyawan yang cocok dengan pencarian.</div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        filteredUsers.map((u) => {
+                                            const isSelf = u.id === currentUserId;
+                                            return (
+                                                <tr key={u.id}>
+                                                    <td>
+                                                        <div className="d-flex align-items-center gap-2">
+                                                            <div className="pk-avatar" style={{ width: 34, height: 34 }}>
+                                                                {getInitials(u.name)}
+                                                            </div>
+                                                            <div>
+                                                                <div className="fw-semibold d-flex align-items-center gap-1 flex-wrap">
+                                                                    <span>{u.name}</span>
+                                                                    {isSelf && <span className="pk-badge-soft pk-badge-accent">Anda</span>}
+                                                                </div>
+                                                                <div style={{ fontSize: '0.73rem', color: 'var(--pk-muted)' }}>
+                                                                    <span className="tabular-nums">{u.employee_code}</span> · {u.email}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <select
+                                                            className="form-select form-select-sm"
+                                                            style={{ minWidth: 160 }}
+                                                            value={u.role_id}
+                                                            onChange={(e) => updateRole(u, Number(e.target.value), u.status)}
+                                                        >
+                                                            {roles.map((r) => (
+                                                                <option key={r.id} value={r.id}>{r.name}</option>
+                                                            ))}
+                                                        </select>
+                                                    </td>
+                                                    <td>
+                                                        <select
+                                                            className="form-select form-select-sm"
+                                                            style={{ minWidth: 100 }}
+                                                            value={u.status}
+                                                            disabled={isSelf}
+                                                            onChange={(e) => updateRole(u, u.role_id, e.target.value)}
+                                                        >
+                                                            <option value="active">Active</option>
+                                                            <option value="inactive">Inactive</option>
+                                                        </select>
+                                                    </td>
+                                                    <td>
+                                                        {u.face_data?.status === 'scanned' ? (
+                                                            <div className="d-flex flex-wrap align-items-center gap-1">
+                                                                <span className="pk-badge-soft pk-badge-success">Terdaftar</span>
+                                                                <Link
+                                                                    href={`/face?user_id=${u.id}`}
+                                                                    className="btn pk-btn-ghost btn-sm py-1 px-2"
+                                                                    style={{ fontSize: '0.74rem' }}
+                                                                >
+                                                                    Perbarui
+                                                                </Link>
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-outline-danger btn-sm py-1 px-2 d-inline-flex align-items-center gap-1"
+                                                                    style={{ fontSize: '0.74rem' }}
+                                                                    onClick={() => router.post(`/admin/users/${u.id}/reset-face`)}
+                                                                >
+                                                                    <RotateCcw size={12} /> Reset
+                                                                </button>
+                                                            </div>
+                                                        ) : (
+                                                            <div className="d-flex flex-wrap align-items-center gap-1">
+                                                                <span className="pk-badge-soft pk-badge-neutral">Belum</span>
+                                                                <Link
+                                                                    href={`/face?user_id=${u.id}`}
+                                                                    className="btn pk-btn-primary btn-sm py-1 px-2 d-inline-flex align-items-center gap-1"
+                                                                    style={{ fontSize: '0.74rem' }}
+                                                                >
+                                                                    <ScanFace size={12} /> Daftarkan
+                                                                </Link>
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                    <td>
+                                                        <div className="d-flex align-items-center gap-1">
                                                             <button
                                                                 type="button"
-                                                                className="btn btn-outline-danger btn-sm py-0 px-2"
-                                                                onClick={() => router.post(`/admin/users/${u.id}/reset-face`)}
+                                                                className="btn btn-outline-secondary btn-sm py-1 px-2 d-inline-flex align-items-center gap-1"
+                                                                onClick={() => openEditModal(u)}
+                                                                title={`Edit profil ${u.name}`}
                                                             >
-                                                                Reset
+                                                                <Pencil size={13} /> Edit
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="btn btn-outline-danger btn-sm py-1 px-2 d-inline-flex align-items-center"
+                                                                disabled={isSelf}
+                                                                onClick={() => setDeleteTarget(u)}
+                                                                title={isSelf ? 'Akun sendiri tidak dapat dihapus' : `Hapus akun ${u.name}`}
+                                                                aria-label={isSelf ? 'Akun sendiri tidak dapat dihapus' : `Hapus ${u.name}`}
+                                                            >
+                                                                <Trash2 size={13} />
                                                             </button>
                                                         </div>
-                                                    ) : (
-                                                        <div className="d-flex flex-wrap align-items-center gap-1">
-                                                            <span className="pk-badge-soft pk-badge-neutral">Belum</span>
-                                                            <Link
-                                                                href={`/face?user_id=${u.id}`}
-                                                                className="btn btn-outline-primary btn-sm py-0 px-2"
-                                                            >
-                                                                Daftarkan
-                                                            </Link>
-                                                        </div>
-                                                    )}
-                                                </td>
-                                                <td>
-                                                    <div className="d-flex align-items-center gap-1">
-                                                        <button
-                                                            type="button"
-                                                            className="btn btn-outline-secondary btn-sm py-1 px-2 d-inline-flex align-items-center gap-1"
-                                                            onClick={() => openEditModal(u)}
-                                                            title={`Edit profil ${u.name}`}
-                                                        >
-                                                            <Pencil size={13} /> Edit
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            className="btn btn-outline-danger btn-sm py-1 px-2 d-inline-flex align-items-center"
-                                                            disabled={isSelf}
-                                                            onClick={() => setDeleteTarget(u)}
-                                                            title={isSelf ? 'Akun sendiri tidak dapat dihapus' : `Hapus akun ${u.name}`}
-                                                            aria-label={isSelf ? 'Akun sendiri tidak dapat dihapus' : `Hapus ${u.name}`}
-                                                        >
-                                                            <Trash2 size={13} />
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })
+                                    )}
                                 </tbody>
                             </table>
                         </div>

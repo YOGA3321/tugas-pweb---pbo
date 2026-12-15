@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { AlertTriangle, CheckCircle2, MapPin, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Compass, MapPin, Navigation, RefreshCw } from 'lucide-react';
 import type { GpsSample, OfficeLocation } from '@/types';
 
 export interface VerifiedGpsPayload {
@@ -115,7 +115,7 @@ export default function OsmLocationCard({ offices, onLocationReady }: Props) {
             if (err && typeof err === 'object' && 'code' in err) {
                 const code = (err as GeolocationPositionError).code;
                 if (code === 1) {
-                    setGpsError('Izin akses lokasi ditolak! Aktifkan izin Location/GPS pada browser untuk melakukan presensi.');
+                    setGpsError('Izin akses lokasi ditolak. Aktifkan izin Location/GPS pada browser untuk melakukan presensi.');
                 } else if (code === 2) {
                     setGpsError('Sinyal lokasi GPS/Wi-Fi tidak tersedia. Coba klik "Ambil Ulang Lokasi".');
                 } else {
@@ -148,6 +148,7 @@ export default function OsmLocationCard({ offices, onLocationReady }: Props) {
                 color: '#0284c7',
                 fillColor: '#38bdf8',
                 fillOpacity: 0.16,
+                weight: 2,
                 radius: office.radius_meters,
             })
                 .addTo(map)
@@ -155,7 +156,8 @@ export default function OsmLocationCard({ offices, onLocationReady }: Props) {
 
             L.circleMarker([office.latitude, office.longitude], {
                 radius: 7,
-                color: '#0369a1',
+                color: '#ffffff',
+                weight: 2,
                 fillColor: '#0284c7',
                 fillOpacity: 1,
             })
@@ -166,7 +168,10 @@ export default function OsmLocationCard({ offices, onLocationReady }: Props) {
         userLayerRef.current = L.layerGroup().addTo(map);
         mapInstanceRef.current = map;
 
+        const resizeTimer = setTimeout(() => map.invalidateSize(), 250);
+
         return () => {
+            clearTimeout(resizeTimer);
             map.remove();
             mapInstanceRef.current = null;
         };
@@ -180,11 +185,20 @@ export default function OsmLocationCard({ offices, onLocationReady }: Props) {
 
         layer.clearLayers();
         if (gpsData) {
-            const marker = L.circleMarker([gpsData.latitude, gpsData.longitude], {
+            const fillColor = gpsData.predicted_work_type === 'WFO' ? '#16a34a' : '#d97706';
+
+            L.circle([gpsData.latitude, gpsData.longitude], {
+                radius: Math.min(gpsData.accuracy, 400),
+                color: fillColor,
+                weight: 1,
+                fillOpacity: 0.1,
+            }).addTo(layer);
+
+            L.circleMarker([gpsData.latitude, gpsData.longitude], {
                 radius: 9,
                 color: '#ffffff',
                 weight: 3,
-                fillColor: gpsData.predicted_work_type === 'WFO' ? '#16a34a' : '#d97706',
+                fillColor,
                 fillOpacity: 1,
             })
                 .bindPopup(
@@ -192,15 +206,8 @@ export default function OsmLocationCard({ offices, onLocationReady }: Props) {
                 )
                 .addTo(layer);
 
-            L.circle([gpsData.latitude, gpsData.longitude], {
-                radius: Math.min(gpsData.accuracy, 400),
-                color: '#16a34a',
-                weight: 1,
-                fillOpacity: 0.08,
-            }).addTo(layer);
-
-            marker.openPopup();
             map.setView([gpsData.latitude, gpsData.longitude], 16, { animate: true });
+            setTimeout(() => map.invalidateSize(), 150);
         }
     }, [gpsData]);
 
@@ -209,84 +216,131 @@ export default function OsmLocationCard({ offices, onLocationReady }: Props) {
         scanLocation();
     }, [scanLocation]);
 
+    const formatDistance = (meters: number) => {
+        if (meters >= 1000) return `${(meters / 1000).toFixed(2)} km`;
+        return `${meters} m`;
+    };
+
     return (
-        <div className="pk-card p-3 p-md-4">
-            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <div>
-                    <h2 className="h6 fw-bold mb-1 d-flex align-items-center gap-2">
-                        <MapPin size={17} style={{ color: 'var(--pk-accent)' }} />
-                        Peta Lokasi OpenStreetMap (Wajib GPS)
-                    </h2>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--pk-muted)' }}>
-                        Semua pengguna (termasuk Admin/HRD) wajib mengizinkan lokasi untuk Clock-In &amp; Clock-Out.
+        <div className="pk-card p-3 p-md-4 h-100 d-flex flex-column">
+            <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div className="d-flex align-items-start gap-2">
+                    <div className="pk-icon-box pk-icon-accent">
+                        <MapPin size={18} />
+                    </div>
+                    <div>
+                        <div className="d-flex align-items-center gap-2">
+                            <h2 className="h6 fw-bold mb-0">Lokasi OpenStreetMap</h2>
+                            {scanning ? (
+                                <span className="pk-badge-soft pk-badge-warning">Memindai...</span>
+                            ) : gpsData ? (
+                                <span className="pk-badge-soft pk-badge-success">
+                                    <span className="pk-dot pk-dot-pulse" style={{ backgroundColor: 'var(--pk-success)' }} />
+                                    Terkunci
+                                </span>
+                            ) : (
+                                <span className="pk-badge-soft pk-badge-danger">Belum Aktif</span>
+                            )}
+                        </div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--pk-muted)' }}>
+                            Validasi GPS 3 sampel &amp; geofencing kantor otomatis
+                        </div>
                     </div>
                 </div>
                 <button
                     type="button"
-                    className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1"
+                    className="btn pk-btn-ghost btn-sm d-inline-flex align-items-center gap-2 px-3"
                     onClick={scanLocation}
                     disabled={scanning}
                 >
                     <RefreshCw size={14} className={scanning ? 'spin' : ''} />
-                    {scanning ? 'Memindai 3 Sampel...' : 'Ambil Ulang Lokasi'}
+                    {scanning ? 'Memindai...' : 'Ambil Ulang'}
                 </button>
             </div>
 
             {gpsError && (
-                <div className="alert alert-danger d-flex align-items-start gap-2 py-2 px-3 rounded-3 mb-3" style={{ fontSize: '0.82rem' }}>
-                    <AlertTriangle size={18} className="flex-shrink-0 mt-1" />
-                    <div>
-                        <strong>Lokasi Terkunci:</strong> {gpsError}
+                <div className="pk-banner pk-banner-danger mb-3">
+                    <div className="d-flex align-items-start gap-2">
+                        <AlertTriangle size={18} className="flex-shrink-0 mt-1" />
+                        <div style={{ fontSize: '0.82rem' }}>
+                            <strong>Lokasi Terkunci:</strong> {gpsError}
+                        </div>
                     </div>
                 </div>
             )}
 
             {gpsData && (
-                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 px-3 rounded-3 mb-3" style={{ background: 'var(--pk-surface-subtle)', fontSize: '0.8rem' }}>
-                    <div className="d-flex align-items-center gap-2">
-                        <CheckCircle2 size={16} className="text-success" />
-                        <span className="tabular-nums fw-semibold">
-                            {gpsData.latitude.toFixed(6)}, {gpsData.longitude.toFixed(6)}
-                        </span>
+                <div className="row g-2 mb-3">
+                    <div className="col-12 col-sm-6">
+                        <div
+                            className="p-2 px-3 rounded-3 d-flex align-items-center gap-2 h-100"
+                            style={{ background: 'var(--pk-surface-subtle)', border: '1px solid var(--pk-border)' }}
+                        >
+                            <CheckCircle2 size={15} className="flex-shrink-0" style={{ color: 'var(--pk-success)' }} />
+                            <div className="min-w-0">
+                                <div style={{ fontSize: '0.68rem', color: 'var(--pk-muted)' }}>Koordinat GPS</div>
+                                <div className="tabular-nums fw-semibold text-truncate" style={{ fontSize: '0.79rem' }}>
+                                    {gpsData.latitude.toFixed(6)}, {gpsData.longitude.toFixed(6)}
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <div className="d-flex align-items-center gap-2 flex-wrap">
-                        <span className={`pk-badge-soft ${gpsData.predicted_work_type === 'WFO' ? 'pk-badge-success' : 'pk-badge-warning'}`}>
-                            {gpsData.predicted_work_type}
-                        </span>
-                        <span className="pk-badge-soft pk-badge-neutral tabular-nums">
-                            Akurasi ±{gpsData.accuracy}m
-                        </span>
-                        {gpsData.distance_meters !== null && (
-                            <span className="pk-badge-soft pk-badge-neutral tabular-nums">
-                                Jarak {gpsData.distance_meters}m
-                            </span>
-                        )}
+                    <div className="col-6 col-sm-3">
+                        <div
+                            className="p-2 px-3 rounded-3 h-100 d-flex flex-column justify-content-center"
+                            style={{ background: 'var(--pk-surface-subtle)', border: '1px solid var(--pk-border)' }}
+                        >
+                            <div style={{ fontSize: '0.68rem', color: 'var(--pk-muted)' }}>Mode &amp; Akurasi</div>
+                            <div className="d-flex align-items-center gap-1 mt-1">
+                                <span
+                                    className={`pk-badge-soft ${gpsData.predicted_work_type === 'WFO' ? 'pk-badge-success' : 'pk-badge-warning'}`}
+                                    style={{ padding: '2px 7px', fontSize: '0.7rem' }}
+                                >
+                                    {gpsData.predicted_work_type}
+                                </span>
+                                <span className="tabular-nums fw-semibold" style={{ fontSize: '0.74rem', color: 'var(--pk-muted)' }}>
+                                    ±{gpsData.accuracy}m
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="col-6 col-sm-3">
+                        <div
+                            className="p-2 px-3 rounded-3 h-100 d-flex flex-column justify-content-center"
+                            style={{ background: 'var(--pk-surface-subtle)', border: '1px solid var(--pk-border)' }}
+                        >
+                            <div style={{ fontSize: '0.68rem', color: 'var(--pk-muted)' }}>Jarak Kantor</div>
+                            <div className="tabular-nums fw-bold d-flex align-items-center gap-1 mt-1" style={{ fontSize: '0.82rem' }}>
+                                <Navigation size={12} style={{ color: 'var(--pk-accent)' }} />
+                                {gpsData.distance_meters !== null ? formatDistance(gpsData.distance_meters) : '-'}
+                            </div>
+                        </div>
                     </div>
                 </div>
             )}
 
-            <div ref={mapContainerRef} className="pk-map-box" style={{ height: 260 }} />
+            <div ref={mapContainerRef} className="pk-map-box flex-grow-1" style={{ minHeight: 270 }} />
 
-            <div className="d-flex flex-wrap align-items-center gap-3 mt-2 pt-1" style={{ fontSize: '0.76rem', color: 'var(--pk-muted)' }}>
+            <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-2" style={{ borderTop: '1px solid var(--pk-border)', fontSize: '0.74rem', color: 'var(--pk-muted)' }}>
+                <div className="d-flex flex-wrap align-items-center gap-3">
+                    <span className="d-inline-flex align-items-center gap-1">
+                        <span
+                            className="d-inline-block rounded-circle"
+                            style={{ width: 10, height: 10, backgroundColor: '#38bdf8', border: '2px solid #0284c7' }}
+                        />
+                        Radius Kantor
+                    </span>
+                    <span className="d-inline-flex align-items-center gap-1">
+                        <span className="d-inline-block rounded-circle" style={{ width: 9, height: 9, backgroundColor: '#16a34a' }} />
+                        Posisi WFO
+                    </span>
+                    <span className="d-inline-flex align-items-center gap-1">
+                        <span className="d-inline-block rounded-circle" style={{ width: 9, height: 9, backgroundColor: '#d97706' }} />
+                        Posisi WFA
+                    </span>
+                </div>
                 <span className="d-inline-flex align-items-center gap-1">
-                    <span
-                        className="d-inline-block rounded-circle"
-                        style={{
-                            width: 11,
-                            height: 11,
-                            backgroundColor: '#38bdf8',
-                            border: '2px solid #0284c7',
-                        }}
-                    />
-                    Lingkaran &amp; Titik Biru = Kantor Pusat (Radius WFO)
-                </span>
-                <span className="d-inline-flex align-items-center gap-1">
-                    <span className="d-inline-block rounded-circle" style={{ width: 10, height: 10, backgroundColor: '#16a34a' }} />
-                    Titik Hijau = Posisi Anda (WFO)
-                </span>
-                <span className="d-inline-flex align-items-center gap-1">
-                    <span className="d-inline-block rounded-circle" style={{ width: 10, height: 10, backgroundColor: '#d97706' }} />
-                    Titik Oranye = Posisi Anda (WFA)
+                    <Compass size={12} /> Klik titik untuk detail
                 </span>
             </div>
         </div>

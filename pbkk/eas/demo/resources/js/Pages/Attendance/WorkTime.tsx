@@ -1,6 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Calendar, CheckCircle2, Clock, Eye, MapPin, Play, ScanFace, Square, Wifi, X } from 'lucide-react';
+import {
+    AlertTriangle,
+    Building2,
+    Calendar,
+    CalendarCheck2,
+    CheckCircle2,
+    Clock,
+    Eye,
+    FileText,
+    MapPin,
+    Play,
+    ScanFace,
+    Search,
+    Sparkles,
+    Square,
+    Timer,
+    Wifi,
+    X,
+} from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import AttendanceDetailModal from '@/Components/AttendanceDetailModal';
 import FaceScannerWidget from '@/Components/FaceScannerWidget';
@@ -18,6 +36,37 @@ interface Props {
     history: WorkAttendance[];
     clientIp: string;
     userAgent: string;
+}
+
+const QUICK_PLAN_TEMPLATES = [
+    {
+        label: 'Pengembangan & Testing',
+        text: 'Melanjutkan pengembangan fitur aplikasi, melakukan code review bersama tim, serta menjalankan pengujian fungsional dan perbaikan bug pada modul prioritas hari ini.',
+    },
+    {
+        label: 'Koordinasi & Laporan',
+        text: 'Menghadiri rapat sinkronisasi progres harian departemen, menyusun rekapitulasi dokumentasi operasional, serta menindaklanjuti evaluasi target kerja mingguan.',
+    },
+    {
+        label: 'Monitoring & Administrasi',
+        text: 'Melakukan pemantauan operasional harian, verifikasi data administrasi berkas internal, dan memastikan seluruh layanan serta jadwal kerja berjalan sesuai standar.',
+    },
+];
+
+function getGreeting(date: Date): string {
+    const h = date.getHours();
+    if (h < 11) return 'Selamat Pagi';
+    if (h < 15) return 'Selamat Siang';
+    if (h < 18) return 'Selamat Sore';
+    return 'Selamat Malam';
+}
+
+function formatElapsed(clockInIso: string, now: Date): string {
+    const diffSec = Math.max(0, Math.floor((now.getTime() - new Date(clockInIso).getTime()) / 1000));
+    const hrs = Math.floor(diffSec / 3600);
+    const mins = Math.floor((diffSec % 3600) / 60);
+    const secs = diffSec % 60;
+    return [hrs, mins, secs].map((n) => String(n).padStart(2, '0')).join(':');
 }
 
 export default function WorkTime({
@@ -46,20 +95,65 @@ export default function WorkTime({
     const [submitting, setSubmitting] = useState(false);
     const [detailTarget, setDetailTarget] = useState<WorkAttendance | null>(null);
 
+    const [historyFilter, setHistoryFilter] = useState<'ALL' | 'WFO' | 'WFA' | 'SUSPICIOUS'>('ALL');
+    const [historySearch, setHistorySearch] = useState('');
+
     useEffect(() => {
         const timer = setInterval(() => setNowClock(new Date()), 1000);
         return () => clearInterval(timer);
     }, []);
 
     const cleanLength = (txt: string) => txt.replace(/\s+/g, ' ').trim().length;
+    const planLen = cleanLength(planText);
+    const planPercent = Math.min(100, Math.round((planLen / 100) * 100));
+    const realisasiLen = cleanLength(realisasiText);
+    const realisasiPercent = Math.min(100, Math.round((realisasiLen / 50) * 100));
+
+    // Ringkasan Kehadiran Pribadi Bulan Ini
+    const monthlyStats = useMemo(() => {
+        const currentMonthPrefix = `${nowClock.getFullYear()}-${String(nowClock.getMonth() + 1).padStart(2, '0')}`;
+        const monthRows = history.filter((h) => h.date.startsWith(currentMonthPrefix));
+        const source = monthRows.length > 0 ? monthRows : history;
+        const totalDays = source.length;
+        const onTimeCount = source.filter((r) => r.status === 'Hadir').length;
+        const lateCount = source.filter((r) => r.status.includes('Terlambat')).length;
+        const wfoCount = source.filter((r) => r.work_type === 'WFO').length;
+        const wfaCount = source.filter((r) => r.work_type === 'WFA').length;
+        const totalMins = source.reduce((acc, r) => acc + (r.work_duration_minutes || 0), 0);
+        const onTimePct = totalDays > 0 ? Math.round((onTimeCount / totalDays) * 100) : 100;
+
+        return {
+            isCurrentMonth: monthRows.length > 0,
+            totalDays,
+            onTimeCount,
+            lateCount,
+            onTimePct,
+            wfoCount,
+            wfaCount,
+            hoursLabel: `${Math.floor(totalMins / 60)}j ${totalMins % 60}m`,
+        };
+    }, [history, nowClock]);
+
+    const filteredHistory = useMemo(() => {
+        return history.filter((item) => {
+            if (historyFilter === 'WFO' && item.work_type !== 'WFO') return false;
+            if (historyFilter === 'WFA' && item.work_type !== 'WFA') return false;
+            if (historyFilter === 'SUSPICIOUS' && !item.is_location_suspicious) return false;
+            if (historySearch.trim() !== '') {
+                const q = historySearch.toLowerCase();
+                const haystack = `${item.date} ${item.status} ${item.work_type} ${item.location_label || ''} ${item.activity?.plan_description || ''}`.toLowerCase();
+                if (!haystack.includes(q)) return false;
+            }
+            return true;
+        });
+    }, [history, historyFilter, historySearch]);
 
     const handleOpenFaceModal = (e: React.FormEvent) => {
         e.preventDefault();
         setPlanClientError(null);
 
-        const len = cleanLength(planText);
-        if (len < 100) {
-            setPlanClientError(`Rencana aktivitas kerja minimal 100 karakter bersih (kurang ${100 - len} karakter lagi).`);
+        if (planLen < 100) {
+            setPlanClientError(`Rencana aktivitas kerja minimal 100 karakter bersih (kurang ${100 - planLen} karakter lagi).`);
             return;
         }
 
@@ -151,122 +245,350 @@ export default function WorkTime({
         );
     };
 
-    const planLen = cleanLength(planText);
+    const firstName = user?.name?.split(' ')[0] || 'Rekan Kerja';
+    const isPlanReady = planLen >= 100;
+    const isFaceReady = Boolean(user?.has_face_data);
+    const isGpsReady = Boolean(gpsPayload);
+    const canSubmitClockIn = !submitting && isGpsReady && isFaceReady && !activeLeave && isWorkDay;
 
     return (
-        <AppLayout title="Presensi Kerja Harian" activePath="/attendance">
+        <AppLayout
+            title="Presensi Kerja Harian"
+            subtitle="Pantau kehadiran, verifikasi lokasi GPS, dan catat aktivitas harian Anda"
+            activePath="/attendance"
+        >
             <Head title="Presensi Kerja" />
 
-            {/* Banner Ringkasan Shift & Jam Real-Time */}
-            <div className="pk-card p-3 p-md-4 mb-4">
+            {/* Personal Greeting & Live Clock Hero Banner */}
+            <div className="pk-hero-card p-4 mb-4">
                 <div className="row g-3 align-items-center">
-                    <div className="col-12 col-md-5">
-                        <div className="d-flex align-items-center gap-3">
-                            <div
-                                className="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
-                                style={{ width: 52, height: 52, background: 'var(--pk-accent-soft)', color: 'var(--pk-accent-ink)' }}
-                            >
-                                <Clock size={26} />
-                            </div>
-                            <div>
-                                <div className="fs-3 fw-bold tabular-nums lh-1 mb-1">
-                                    {nowClock.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                                </div>
-                                <div className="d-flex align-items-center gap-1" style={{ fontSize: '0.82rem', color: 'var(--pk-muted)' }}>
-                                    <Calendar size={14} />
-                                    {nowClock.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-                                </div>
-                            </div>
+                    <div className="col-12 col-lg-7">
+                        <div className="d-flex align-items-center gap-2 mb-2">
+                            <span className="pk-badge-soft pk-badge-accent">
+                                <Calendar size={12} />
+                                {nowClock.toLocaleDateString('id-ID', {
+                                    weekday: 'long',
+                                    day: 'numeric',
+                                    month: 'long',
+                                    year: 'numeric',
+                                })}
+                            </span>
+                            {todayAttendance && !todayAttendance.clock_out_at && (
+                                <span className="pk-badge-soft pk-badge-success">
+                                    <span className="pk-dot pk-dot-pulse" style={{ backgroundColor: 'var(--pk-success)' }} />
+                                    Sedang Bekerja ({todayAttendance.work_type})
+                                </span>
+                            )}
+                            {todayAttendance && todayAttendance.clock_out_at && (
+                                <span className="pk-badge-soft pk-badge-success">
+                                    <CheckCircle2 size={12} /> Shift Selesai
+                                </span>
+                            )}
                         </div>
+                        <h2 className="h4 fw-bold mb-1 pk-heading">
+                            {getGreeting(nowClock)}, {firstName}
+                        </h2>
+                        <p className="mb-0" style={{ fontSize: '0.86rem', color: 'var(--pk-muted)' }}>
+                            {user?.position || user?.role?.name || 'Karyawan'} · {user?.department?.name || 'Umum'}
+                            {schedule && (
+                                <>
+                                    {' '}· Shift <strong>{schedule.name}</strong> ({schedule.start_time.slice(0, 5)}–{schedule.end_time.slice(0, 5)})
+                                </>
+                            )}
+                        </p>
                     </div>
 
-                    <div className="col-12 col-md-7">
-                        <div className="d-flex flex-wrap justify-content-md-end gap-2">
-                            <span className="pk-badge-soft pk-badge-accent">
-                                Shift: {schedule ? `${schedule.name} (${schedule.start_time.slice(0, 5)}–${schedule.end_time.slice(0, 5)})` : 'Default'}
-                            </span>
-                            <span className="pk-badge-soft pk-badge-neutral tabular-nums">
-                                <Wifi size={13} /> IP: {clientIp}
-                            </span>
-                            <span className={`pk-badge-soft ${user?.has_face_data ? 'pk-badge-success' : 'pk-badge-danger'}`}>
-                                {user?.has_face_data ? 'Wajah Terdaftar' : 'Belum Registrasi Wajah'}
-                            </span>
+                    <div className="col-12 col-lg-5">
+                        <div className="d-flex flex-column align-items-lg-end gap-2">
+                            <div className="d-flex align-items-center gap-3">
+                                <div className="pk-icon-box pk-icon-box-lg pk-icon-accent d-none d-sm-inline-flex">
+                                    <Clock size={22} />
+                                </div>
+                                <div className="text-lg-end">
+                                    <div className="pk-clock-display tabular-nums">
+                                        {nowClock.toLocaleTimeString('id-ID', {
+                                            hour: '2-digit',
+                                            minute: '2-digit',
+                                            second: '2-digit',
+                                        })}
+                                    </div>
+                                    <div style={{ fontSize: '0.74rem', color: 'var(--pk-muted)' }}>
+                                        Zona Waktu {user?.timezone || 'Asia/Jakarta'}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="d-flex flex-wrap justify-content-lg-end gap-2 mt-1">
+                                <span className="pk-badge-soft pk-badge-neutral tabular-nums">
+                                    <Wifi size={12} /> IP {clientIp}
+                                </span>
+                                <span className={`pk-badge-soft ${isFaceReady ? 'pk-badge-success' : 'pk-badge-danger'}`}>
+                                    <ScanFace size={12} /> {isFaceReady ? 'Biometrik Aktif' : 'Belum Registrasi Wajah'}
+                                </span>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            {errors.general && <div className="alert alert-danger rounded-3">{errors.general}</div>}
-            {errors.location && <div className="alert alert-danger rounded-3">{errors.location}</div>}
-            {errors.face && !showFaceModal && <div className="alert alert-danger rounded-3">{errors.face}</div>}
+            {/* Ringkasan Kehadiran Pribadi Bulan Ini */}
+            <div className="row g-3 mb-4">
+                <div className="col-6 col-xl-3">
+                    <div className="pk-kpi-card">
+                        <div className="d-flex justify-content-between align-items-start mb-2">
+                            <span className="pk-kpi-label">
+                                {monthlyStats.isCurrentMonth ? 'Hadir Bulan Ini' : 'Total Riwayat'}
+                            </span>
+                            <span className="pk-icon-box pk-icon-box-sm pk-icon-accent">
+                                <CalendarCheck2 size={16} />
+                            </span>
+                        </div>
+                        <div className="pk-kpi-value tabular-nums">
+                            {monthlyStats.totalDays}{' '}
+                            <span className="fs-6 fw-medium" style={{ color: 'var(--pk-muted)' }}>hari</span>
+                        </div>
+                        <div className="mt-1" style={{ fontSize: '0.75rem', color: 'var(--pk-muted)' }}>
+                            {monthlyStats.onTimeCount} tepat waktu · {monthlyStats.lateCount} terlambat
+                        </div>
+                    </div>
+                </div>
+
+                <div className="col-6 col-xl-3">
+                    <div className="pk-kpi-card">
+                        <div className="d-flex justify-content-between align-items-start mb-2">
+                            <span className="pk-kpi-label">Ketepatan Waktu</span>
+                            <span className="pk-icon-box pk-icon-box-sm pk-icon-success">
+                                <CheckCircle2 size={16} />
+                            </span>
+                        </div>
+                        <div className="pk-kpi-value tabular-nums">{monthlyStats.onTimePct}%</div>
+                        <div className="pk-progress-track mt-2">
+                            <div
+                                className={`pk-progress-fill ${monthlyStats.onTimePct >= 80 ? 'is-success' : 'is-warning'}`}
+                                style={{ width: `${monthlyStats.onTimePct}%` }}
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                <div className="col-6 col-xl-3">
+                    <div className="pk-kpi-card">
+                        <div className="d-flex justify-content-between align-items-start mb-2">
+                            <span className="pk-kpi-label">Komposisi WFO / WFA</span>
+                            <span className="pk-icon-box pk-icon-box-sm pk-icon-warning">
+                                <Building2 size={16} />
+                            </span>
+                        </div>
+                        <div className="pk-kpi-value tabular-nums">
+                            {monthlyStats.wfoCount}{' '}
+                            <span className="fs-6 fw-normal" style={{ color: 'var(--pk-muted)' }}>/ {monthlyStats.wfaCount}</span>
+                        </div>
+                        <div className="mt-1" style={{ fontSize: '0.75rem', color: 'var(--pk-muted)' }}>
+                            {monthlyStats.wfoCount} di kantor · {monthlyStats.wfaCount} jarak jauh
+                        </div>
+                    </div>
+                </div>
+
+                <div className="col-6 col-xl-3">
+                    <div className="pk-kpi-card">
+                        <div className="d-flex justify-content-between align-items-start mb-2">
+                            <span className="pk-kpi-label">Akumulasi Jam Kerja</span>
+                            <span className="pk-icon-box pk-icon-box-sm pk-icon-neutral">
+                                <Timer size={16} />
+                            </span>
+                        </div>
+                        <div className="pk-kpi-value tabular-nums">{monthlyStats.hoursLabel}</div>
+                        <div className="mt-1" style={{ fontSize: '0.75rem', color: 'var(--pk-muted)' }}>
+                            Dari {monthlyStats.totalDays} catatan terakhir
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Alert Banners */}
+            {errors.general && (
+                <div className="pk-banner pk-banner-danger mb-3">
+                    <div className="d-flex align-items-center gap-2">
+                        <AlertTriangle size={17} /> <span>{errors.general}</span>
+                    </div>
+                </div>
+            )}
+            {errors.location && (
+                <div className="pk-banner pk-banner-danger mb-3">
+                    <div className="d-flex align-items-center gap-2">
+                        <MapPin size={17} /> <span>{errors.location}</span>
+                    </div>
+                </div>
+            )}
+            {errors.face && !showFaceModal && (
+                <div className="pk-banner pk-banner-danger mb-3">
+                    <div className="d-flex align-items-center gap-2">
+                        <ScanFace size={17} /> <span>{errors.face}</span>
+                    </div>
+                </div>
+            )}
 
             {!isWorkDay && holidayName && (
-                <div className="alert alert-info rounded-3">
-                    Hari ini libur: <strong>{holidayName}</strong>. Presensi harian ditutup.
+                <div className="pk-banner pk-banner-info mb-3">
+                    <div className="d-flex align-items-center gap-2">
+                        <Calendar size={17} style={{ color: 'var(--pk-accent)' }} />
+                        <span>
+                            Hari ini libur: <strong>{holidayName}</strong>. Presensi harian ditutup.
+                        </span>
+                    </div>
                 </div>
             )}
 
             {activeLeave && (
-                <div className="alert alert-warning rounded-3">
-                    Anda sedang dalam masa cuti disetujui ({activeLeave.leave_type?.name}): <strong>{activeLeave.reason}</strong>.
+                <div className="pk-banner pk-banner-warning mb-3">
+                    <div className="d-flex align-items-center gap-2">
+                        <AlertTriangle size={17} style={{ color: 'var(--pk-warning)' }} />
+                        <span>
+                            Anda sedang dalam masa cuti disetujui ({activeLeave.leave_type?.name}):{' '}
+                            <strong>{activeLeave.reason}</strong>.
+                        </span>
+                    </div>
                 </div>
             )}
 
-            {!user?.has_face_data && (
-                <div className="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 rounded-3">
-                    {canManageFace ? (
-                        <>
-                            <span>Data wajah Anda belum terdaftar. Daftarkan wajah terlebih dahulu sebelum melakukan Clock-In.</span>
-                            <Link href="/face" className="btn btn-sm pk-btn-primary">Daftar Wajah Sekarang</Link>
-                        </>
-                    ) : (
-                        <span>
-                            Data wajah Anda belum didaftarkan. Silakan hubungi <strong>HRD / Super Admin</strong> untuk pendaftaran biometrik wajah sebelum Clock-In.
+            {!isFaceReady && (
+                <div className="pk-banner pk-banner-warning mb-4">
+                    <div className="d-flex align-items-center gap-3">
+                        <span className="pk-icon-box pk-icon-box-sm pk-icon-warning">
+                            <ScanFace size={17} />
                         </span>
+                        <div>
+                            <div className="fw-semibold">Biometrik Wajah Belum Terdaftar</div>
+                            <div style={{ fontSize: '0.8rem', color: 'var(--pk-muted)' }}>
+                                {canManageFace
+                                    ? 'Daftarkan wajah Anda terlebih dahulu agar tombol Clock-In dapat digunakan.'
+                                    : 'Hubungi HRD atau Super Admin untuk pendaftaran data biometrik wajah pertama kali.'}
+                            </div>
+                        </div>
+                    </div>
+                    {canManageFace && (
+                        <Link href="/face" className="btn pk-btn-primary btn-sm px-3 py-2">
+                            Daftar Wajah Sekarang
+                        </Link>
                     )}
                 </div>
             )}
 
+            {/* Main 2-Column Workspace: Smart Clock-In + OpenStreetMap */}
             <div className="row g-4 mb-4">
-                {/* Panel Kiri: Rencana Aktivitas Kerja Hari Ini -> Klik Mulai Kerja Sekarang untuk Popup Wajah */}
-                <div className="col-12 col-xl-6 d-flex flex-column gap-4">
+                <div className="col-12 col-xl-6 d-flex flex-column">
                     {!todayAttendance && (
                         <form onSubmit={handleOpenFaceModal} className="pk-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
                             <div>
-                                <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <div className="d-flex align-items-start gap-2 mb-3">
+                                    <div className="pk-icon-box pk-icon-accent">
+                                        <FileText size={18} />
+                                    </div>
                                     <div>
-                                        <h2 className="h6 fw-bold mb-1">1. Rencana Aktivitas Kerja Hari Ini</h2>
+                                        <h2 className="h6 fw-bold mb-0">Smart Clock-In &amp; Rencana Kerja</h2>
                                         <p className="mb-0" style={{ fontSize: '0.78rem', color: 'var(--pk-muted)' }}>
-                                            Isi target kerja hari ini, lalu klik <strong>Mulai Kerja Sekarang</strong> untuk membuka pemindai wajah Clock-In.
+                                            Lengkapi 3 syarat kesiapan di bawah sebelum memindai wajah Clock-In.
                                         </p>
                                     </div>
-                                    <span className={`pk-badge-soft tabular-nums ${planLen >= 100 ? 'pk-badge-success' : 'pk-badge-neutral'}`}>
-                                        {planLen}/100 karakter
-                                    </span>
                                 </div>
 
-                                <textarea
-                                    rows={6}
-                                    className={`form-control mt-3 mb-2 ${errors.activity || planClientError ? 'is-invalid' : ''}`}
-                                    value={planText}
-                                    onChange={(e) => {
-                                        setPlanText(e.target.value);
-                                        if (planClientError) setPlanClientError(null);
-                                    }}
-                                    placeholder="Tuliskan target dan rincian tugas yang akan Anda kerjakan hari ini secara jelas (minimal 100 karakter bersih)..."
-                                    required
-                                />
-                                {(errors.activity || planClientError) && (
-                                    <div className="invalid-feedback d-block mb-2">{errors.activity || planClientError}</div>
-                                )}
-
-                                <div className="p-3 rounded-3 mb-3 mt-3" style={{ background: 'var(--pk-surface-subtle)', fontSize: '0.8rem' }}>
-                                    <div className="fw-semibold mb-1 d-flex align-items-center gap-2">
-                                        <ScanFace size={15} style={{ color: 'var(--pk-accent)' }} />
-                                        Alur Keamanan Clock-In 2 Tahap
+                                {/* 3-Step Readiness Checklist */}
+                                <div className="pk-readiness-grid mb-3">
+                                    <div className={`pk-check-pill ${isGpsReady ? 'is-ready' : ''}`}>
+                                        <MapPin
+                                            size={16}
+                                            className="flex-shrink-0"
+                                            style={{ color: isGpsReady ? 'var(--pk-success)' : 'var(--pk-muted)' }}
+                                        />
+                                        <div className="min-w-0">
+                                            <div className="fw-semibold" style={{ fontSize: '0.74rem' }}>1. Lokasi GPS</div>
+                                            <div className="text-truncate tabular-nums" style={{ fontSize: '0.7rem', color: 'var(--pk-muted)' }}>
+                                                {gpsPayload ? `${gpsPayload.predicted_work_type} · ±${gpsPayload.accuracy}m` : 'Memindai...'}
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div style={{ color: 'var(--pk-muted)' }}>
-                                        1) Tulis rencana aktivitas &amp; verifikasi koordinat GPS OpenStreetMap · 2) Klik tombol di bawah untuk memindai wajah 128D via popup.
+
+                                    <div className={`pk-check-pill ${isFaceReady ? 'is-ready' : 'is-error'}`}>
+                                        <ScanFace
+                                            size={16}
+                                            className="flex-shrink-0"
+                                            style={{ color: isFaceReady ? 'var(--pk-success)' : 'var(--pk-danger)' }}
+                                        />
+                                        <div className="min-w-0">
+                                            <div className="fw-semibold" style={{ fontSize: '0.74rem' }}>2. Data Wajah</div>
+                                            <div className="text-truncate" style={{ fontSize: '0.7rem', color: 'var(--pk-muted)' }}>
+                                                {isFaceReady ? 'Siap dipindai' : 'Belum terdaftar'}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className={`pk-check-pill ${isPlanReady ? 'is-ready' : ''}`}>
+                                        <CheckCircle2
+                                            size={16}
+                                            className="flex-shrink-0"
+                                            style={{ color: isPlanReady ? 'var(--pk-success)' : 'var(--pk-muted)' }}
+                                        />
+                                        <div className="min-w-0">
+                                            <div className="fw-semibold" style={{ fontSize: '0.74rem' }}>3. Rencana</div>
+                                            <div className="text-truncate tabular-nums" style={{ fontSize: '0.7rem', color: 'var(--pk-muted)' }}>
+                                                {isPlanReady ? `${planLen} karakter` : `Kurang ${100 - planLen} kar`}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Quick Activity Starter Chips */}
+                                <div className="mb-2">
+                                    <div className="d-flex justify-content-between align-items-center mb-2">
+                                        <label className="form-label small fw-semibold mb-0">
+                                            Rencana Aktivitas Hari Ini
+                                        </label>
+                                        <span className={`pk-badge-soft tabular-nums ${isPlanReady ? 'pk-badge-success' : 'pk-badge-neutral'}`}>
+                                            {planLen} / 100 karakter
+                                        </span>
+                                    </div>
+
+                                    <textarea
+                                        rows={5}
+                                        className={`form-control mb-2 ${errors.activity || planClientError ? 'is-invalid' : ''}`}
+                                        value={planText}
+                                        onChange={(e) => {
+                                            setPlanText(e.target.value);
+                                            if (planClientError) setPlanClientError(null);
+                                        }}
+                                        placeholder="Tuliskan target dan rincian tugas yang akan Anda kerjakan hari ini secara jelas (minimal 100 karakter bersih)..."
+                                        required
+                                    />
+
+                                    {/* Live Progress Bar */}
+                                    <div className="pk-progress-track mb-2">
+                                        <div
+                                            className={`pk-progress-fill ${isPlanReady ? 'is-success' : ''}`}
+                                            style={{ width: `${planPercent}%` }}
+                                        />
+                                    </div>
+
+                                    {(errors.activity || planClientError) && (
+                                        <div className="invalid-feedback d-block mb-2">{errors.activity || planClientError}</div>
+                                    )}
+
+                                    <div className="d-flex flex-wrap align-items-center gap-2 mt-2 mb-3">
+                                        <span className="d-inline-flex align-items-center gap-1" style={{ fontSize: '0.73rem', color: 'var(--pk-muted)' }}>
+                                            <Sparkles size={12} /> Template cepat:
+                                        </span>
+                                        {QUICK_PLAN_TEMPLATES.map((tpl) => (
+                                            <button
+                                                key={tpl.label}
+                                                type="button"
+                                                className="pk-chip-btn"
+                                                onClick={() => {
+                                                    setPlanText(tpl.text);
+                                                    setPlanClientError(null);
+                                                }}
+                                            >
+                                                + {tpl.label}
+                                            </button>
+                                        ))}
                                     </div>
                                 </div>
                             </div>
@@ -274,72 +596,140 @@ export default function WorkTime({
                             <button
                                 type="submit"
                                 className="btn pk-btn-primary w-100 py-2 d-flex align-items-center justify-content-center gap-2"
-                                disabled={submitting || !gpsPayload || !user?.has_face_data || !!activeLeave || !isWorkDay}
+                                disabled={!canSubmitClockIn}
                             >
                                 <Play size={16} />
-                                {!gpsPayload
-                                    ? 'Menunggu Lokasi GPS Aktif...'
-                                    : !user?.has_face_data
+                                {!isGpsReady
+                                    ? 'Menunggu Lokasi GPS Terkunci...'
+                                    : !isFaceReady
                                     ? 'Wajah Belum Terdaftar HRD/Admin'
                                     : submitting
                                     ? 'Memproses Clock-In...'
-                                    : 'Mulai Kerja Sekarang'}
+                                    : 'Lanjut Pindai Wajah & Mulai Kerja'}
                             </button>
                         </form>
                     )}
 
+                    {/* Active Shift State */}
                     {todayAttendance && !todayAttendance.clock_out_at && (
-                        <div className="pk-card p-3 p-md-4">
-                            <div className="d-flex justify-content-between align-items-center mb-3">
-                                <span className="pk-badge-soft pk-badge-success">Sedang Bekerja ({todayAttendance.work_type})</span>
-                                <span className="fw-bold tabular-nums">{todayAttendance.work_duration_label}</span>
-                            </div>
+                        <div className="pk-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+                            <div>
+                                <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                                    <span className="pk-badge-soft pk-badge-success">
+                                        <span className="pk-dot pk-dot-pulse" style={{ backgroundColor: 'var(--pk-success)' }} />
+                                        Sedang Bekerja · {todayAttendance.work_type}
+                                    </span>
+                                    <span className="pk-badge-soft pk-badge-neutral tabular-nums">
+                                        Masuk {todayAttendance.clock_in_at ? new Date(todayAttendance.clock_in_at).toLocaleTimeString('id-ID') : '-'}
+                                    </span>
+                                </div>
 
-                            <div className="p-3 rounded-3 mb-3" style={{ background: 'var(--pk-surface-subtle)', fontSize: '0.86rem' }}>
-                                <div className="fw-semibold mb-1">Rencana Kerja Tercatat:</div>
-                                <div>{todayAttendance.activity?.plan_description}</div>
+                                <div
+                                    className="p-4 rounded-4 text-center mb-4"
+                                    style={{ background: 'var(--pk-surface-subtle)', border: '1px solid var(--pk-border)' }}
+                                >
+                                    <div style={{ fontSize: '0.76rem', color: 'var(--pk-muted)' }} className="mb-1">
+                                        Durasi Kerja Berjalan
+                                    </div>
+                                    <div className="pk-clock-display tabular-nums" style={{ color: 'var(--pk-accent)' }}>
+                                        {todayAttendance.clock_in_at
+                                            ? formatElapsed(todayAttendance.clock_in_at, nowClock)
+                                            : todayAttendance.work_duration_label}
+                                    </div>
+                                </div>
+
+                                <div className="p-3 rounded-3 mb-4" style={{ background: 'var(--pk-surface-subtle)', border: '1px solid var(--pk-border)', fontSize: '0.85rem' }}>
+                                    <div className="fw-semibold mb-1 d-flex align-items-center gap-2">
+                                        <FileText size={14} style={{ color: 'var(--pk-accent)' }} />
+                                        Rencana Kerja Tercatat
+                                    </div>
+                                    <div style={{ color: 'var(--pk-text-secondary)' }}>
+                                        {todayAttendance.activity?.plan_description}
+                                    </div>
+                                </div>
                             </div>
 
                             <button
                                 type="button"
-                                className="btn btn-danger w-100 py-2 d-flex align-items-center justify-content-center gap-2"
+                                className="btn btn-danger w-100 py-2 d-flex align-items-center justify-content-center gap-2 fw-semibold"
+                                style={{ borderRadius: 10 }}
                                 onClick={handleClockOut}
                                 disabled={submitting || !gpsPayload}
                             >
                                 <Square size={16} />
-                                {!gpsPayload ? 'Aktifkan GPS untuk Clock-Out...' : submitting ? 'Mengakhiri...' : 'Clock-Out / Selesai Bekerja'}
+                                {!gpsPayload
+                                    ? 'Aktifkan GPS untuk Clock-Out...'
+                                    : submitting
+                                    ? 'Mencatat Clock-Out...'
+                                    : 'Clock-Out / Selesai Bekerja'}
                             </button>
                         </div>
                     )}
 
+                    {/* Completed Shift + Realisasi Form */}
                     {todayAttendance && todayAttendance.clock_out_at && (
-                        <form onSubmit={handleSaveRealisasi} className="pk-card p-3 p-md-4">
-                            <div className="d-flex justify-content-between align-items-center mb-3">
-                                <span className="pk-badge-soft pk-badge-accent">Presensi Hari Ini Selesai ({todayAttendance.status})</span>
-                                <span className="fw-bold tabular-nums">{todayAttendance.work_duration_label}</span>
+                        <form onSubmit={handleSaveRealisasi} className="pk-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+                            <div>
+                                <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                    <span className="pk-badge-soft pk-badge-success">
+                                        <CheckCircle2 size={14} /> Presensi Hari Ini Selesai ({todayAttendance.status})
+                                    </span>
+                                    <span className="pk-badge-soft pk-badge-accent tabular-nums">
+                                        Total {todayAttendance.work_duration_label}
+                                    </span>
+                                </div>
+
+                                <div className="row g-2 mb-3" style={{ fontSize: '0.8rem' }}>
+                                    <div className="col-6">
+                                        <div className="p-2 px-3 rounded-3" style={{ background: 'var(--pk-surface-subtle)' }}>
+                                            <div style={{ fontSize: '0.7rem', color: 'var(--pk-muted)' }}>Clock-In</div>
+                                            <div className="fw-bold tabular-nums">
+                                                {todayAttendance.clock_in_at ? new Date(todayAttendance.clock_in_at).toLocaleTimeString('id-ID') : '-'}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="col-6">
+                                        <div className="p-2 px-3 rounded-3" style={{ background: 'var(--pk-surface-subtle)' }}>
+                                            <div style={{ fontSize: '0.7rem', color: 'var(--pk-muted)' }}>Clock-Out</div>
+                                            <div className="fw-bold tabular-nums">
+                                                {new Date(todayAttendance.clock_out_at).toLocaleTimeString('id-ID')}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="d-flex justify-content-between align-items-center mb-2">
+                                    <label className="form-label small fw-semibold mb-0">Realisasi Pekerjaan Hari Ini</label>
+                                    <span className={`pk-badge-soft tabular-nums ${realisasiLen >= 50 ? 'pk-badge-success' : 'pk-badge-neutral'}`}>
+                                        {realisasiLen} / 50 karakter
+                                    </span>
+                                </div>
+
+                                <textarea
+                                    rows={4}
+                                    className={`form-control mb-2 ${errors.realisasi ? 'is-invalid' : ''}`}
+                                    value={realisasiText}
+                                    onChange={(e) => setRealisasiText(e.target.value)}
+                                    placeholder="Ringkas hasil pekerjaan yang telah Anda selesaikan hari ini..."
+                                    required
+                                />
+                                <div className="pk-progress-track mb-2">
+                                    <div
+                                        className={`pk-progress-fill ${realisasiLen >= 50 ? 'is-success' : ''}`}
+                                        style={{ width: `${realisasiPercent}%` }}
+                                    />
+                                </div>
+                                {errors.realisasi && <div className="invalid-feedback d-block mb-2">{errors.realisasi}</div>}
                             </div>
 
-                            <label className="form-label small fw-semibold">
-                                Realisasi Pekerjaan (min 50 karakter bersih — terisi: {cleanLength(realisasiText)})
-                            </label>
-                            <textarea
-                                rows={4}
-                                className={`form-control mb-2 ${errors.realisasi ? 'is-invalid' : ''}`}
-                                value={realisasiText}
-                                onChange={(e) => setRealisasiText(e.target.value)}
-                                placeholder="Ringkas hasil pekerjaan yang telah Anda selesaikan hari ini..."
-                                required
-                            />
-                            {errors.realisasi && <div className="invalid-feedback d-block mb-2">{errors.realisasi}</div>}
-
-                            <button type="submit" className="btn pk-btn-primary w-100 py-2" disabled={submitting}>
-                                {submitting ? 'Menyimpan...' : 'Simpan Realisasi Kerja'}
+                            <button type="submit" className="btn pk-btn-primary w-100 py-2 mt-2" disabled={submitting}>
+                                {submitting ? 'Menyimpan Realisasi...' : 'Simpan Realisasi Kerja'}
                             </button>
                         </form>
                     )}
                 </div>
 
-                {/* Panel Kanan: Peta OpenStreetMap Wajib & Tombol Scan Ulang */}
+                {/* Panel Kanan: Peta OpenStreetMap */}
                 <div className="col-12 col-xl-6">
                     <OsmLocationCard offices={officeLocations} onLocationReady={setGpsPayload} />
                 </div>
@@ -347,13 +737,44 @@ export default function WorkTime({
 
             {/* Riwayat Presensi Pribadi */}
             <div className="pk-card p-3 p-md-4">
-                <div className="d-flex justify-content-between align-items-center mb-3">
-                    <h2 className="h6 fw-bold mb-0">Riwayat Presensi Anda</h2>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--pk-muted)' }}>Klik Detail untuk melihat peta &amp; metadata</span>
+                <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                    <div>
+                        <h2 className="h6 fw-bold mb-0">Riwayat Presensi Anda</h2>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--pk-muted)' }}>
+                            Menampilkan {filteredHistory.length} dari {history.length} catatan terbaru
+                        </div>
+                    </div>
+
+                    <div className="d-flex flex-wrap align-items-center gap-2">
+                        <div className="input-group input-group-sm" style={{ width: 210 }}>
+                            <span className="input-group-text">
+                                <Search size={13} />
+                            </span>
+                            <input
+                                type="text"
+                                className="form-control form-control-sm"
+                                placeholder="Cari tanggal / aktivitas..."
+                                value={historySearch}
+                                onChange={(e) => setHistorySearch(e.target.value)}
+                            />
+                        </div>
+                        <div className="d-flex gap-1">
+                            {(['ALL', 'WFO', 'WFA', 'SUSPICIOUS'] as const).map((f) => (
+                                <button
+                                    key={f}
+                                    type="button"
+                                    className={`pk-chip-btn ${historyFilter === f ? 'active' : ''}`}
+                                    onClick={() => setHistoryFilter(f)}
+                                >
+                                    {f === 'ALL' ? 'Semua' : f === 'SUSPICIOUS' ? 'Anomali' : f}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
                 </div>
 
                 <div className="table-responsive">
-                    <table className="table align-middle mb-0" style={{ fontSize: '0.86rem' }}>
+                    <table className="table pk-table align-middle">
                         <thead>
                             <tr>
                                 <th>Tanggal</th>
@@ -361,46 +782,62 @@ export default function WorkTime({
                                 <th>Durasi</th>
                                 <th>Mode</th>
                                 <th>Status</th>
-                                <th>Catatan Kehadiran</th>
+                                <th className="text-end">Catatan</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {history.length === 0 ? (
+                            {filteredHistory.length === 0 ? (
                                 <tr>
-                                    <td colSpan={6} className="text-center py-4" style={{ color: 'var(--pk-muted)' }}>
-                                        Belum ada catatan presensi.
+                                    <td colSpan={6}>
+                                        <div className="pk-empty-state">
+                                            <div className="pk-empty-icon">
+                                                <Calendar size={24} />
+                                            </div>
+                                            <div className="fw-semibold mb-1" style={{ color: 'var(--pk-text)' }}>
+                                                {history.length === 0
+                                                    ? 'Belum ada catatan presensi'
+                                                    : 'Tidak ada data yang cocok dengan filter'}
+                                            </div>
+                                            <div style={{ fontSize: '0.8rem', maxWidth: 340 }}>
+                                                {history.length === 0
+                                                    ? 'Setelah Anda melakukan Clock-In pertama, riwayat lengkap beserta peta lokasi akan tampil di sini.'
+                                                    : 'Coba ubah kata kunci pencarian atau pilih filter "Semua".'}
+                                            </div>
+                                        </div>
                                     </td>
                                 </tr>
                             ) : (
-                                history.map((item) => (
+                                filteredHistory.map((item) => (
                                     <tr key={item.id}>
                                         <td className="tabular-nums fw-semibold">{item.date}</td>
                                         <td className="tabular-nums">
-                                            {item.clock_in_at ? new Date(item.clock_in_at).toLocaleTimeString('id-ID') : '-'}
-                                            {' / '}
-                                            {item.clock_out_at ? new Date(item.clock_out_at).toLocaleTimeString('id-ID') : '-'}
+                                            <span>{item.clock_in_at ? new Date(item.clock_in_at).toLocaleTimeString('id-ID') : '-'}</span>
+                                            <span className="mx-1" style={{ color: 'var(--pk-muted)' }}>→</span>
+                                            <span>{item.clock_out_at ? new Date(item.clock_out_at).toLocaleTimeString('id-ID') : 'Aktif'}</span>
                                         </td>
-                                        <td className="tabular-nums">{item.work_duration_label}</td>
+                                        <td className="tabular-nums fw-medium">{item.work_duration_label}</td>
                                         <td>
                                             <span className={`pk-badge-soft ${item.work_type === 'WFO' ? 'pk-badge-success' : 'pk-badge-warning'}`}>
                                                 {item.work_type}
                                             </span>
                                         </td>
                                         <td>
-                                            <span className={`pk-badge-soft ${item.status === 'Hadir' ? 'pk-badge-success' : 'pk-badge-warning'}`}>
-                                                {item.status}
-                                            </span>
-                                            {item.is_location_suspicious && (
-                                                <span className="pk-badge-soft pk-badge-danger ms-1">Anomali GPS</span>
-                                            )}
+                                            <div className="d-flex flex-wrap align-items-center gap-1">
+                                                <span className={`pk-badge-soft ${item.status === 'Hadir' ? 'pk-badge-success' : 'pk-badge-warning'}`}>
+                                                    {item.status}
+                                                </span>
+                                                {item.is_location_suspicious && (
+                                                    <span className="pk-badge-soft pk-badge-danger">Anomali GPS</span>
+                                                )}
+                                            </div>
                                         </td>
-                                        <td>
+                                        <td className="text-end">
                                             <button
                                                 type="button"
-                                                className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1"
+                                                className="btn pk-btn-ghost btn-sm d-inline-flex align-items-center gap-1"
                                                 onClick={() => setDetailTarget(item)}
                                             >
-                                                <Eye size={14} /> Detail / Peta
+                                                <Eye size={14} /> Detail &amp; Peta
                                             </button>
                                         </td>
                                     </tr>
@@ -411,78 +848,69 @@ export default function WorkTime({
                 </div>
             </div>
 
-            {/* Popup Modal Verifikasi Wajah setelah mengisi Rencana Kerja */}
+            {/* Popup Modal Verifikasi Wajah Live */}
             {showFaceModal && gpsPayload && (
-                <div
-                    className="modal d-block"
-                    style={{ backgroundColor: 'rgba(9, 9, 11, 0.55)', zIndex: 1055 }}
-                    onClick={closeFaceModal}
-                >
-                    <div
-                        className="modal-dialog modal-dialog-centered"
-                        style={{ maxWidth: 520 }}
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="modal-content pk-card border-0 p-3 p-md-4">
-                            <div className="d-flex justify-content-between align-items-center pb-2 mb-3 border-bottom">
-                                <div className="d-flex align-items-center gap-2">
-                                    <ScanFace size={18} style={{ color: 'var(--pk-accent)' }} />
-                                    <h3 className="h6 fw-bold mb-0">2. Verifikasi Wajah Live (Clock-In)</h3>
+                <div className="pk-modal-backdrop" onClick={closeFaceModal}>
+                    <div className="pk-modal-panel p-4" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
+                        <div className="d-flex justify-content-between align-items-center pb-3 mb-3" style={{ borderBottom: '1px solid var(--pk-border)' }}>
+                            <div className="d-flex align-items-center gap-2">
+                                <div className="pk-icon-box pk-icon-box-sm pk-icon-accent">
+                                    <ScanFace size={17} />
                                 </div>
-                                <button
-                                    type="button"
-                                    className="btn btn-sm btn-outline-secondary"
-                                    onClick={closeFaceModal}
-                                    disabled={submitting}
-                                >
-                                    <X size={15} />
-                                </button>
+                                <div>
+                                    <h3 className="h6 fw-bold mb-0">Verifikasi Wajah Live (Clock-In)</h3>
+                                    <div style={{ fontSize: '0.74rem', color: 'var(--pk-muted)' }}>Tahap 2 dari 2 · Konfirmasi identitas biometrik</div>
+                                </div>
                             </div>
-
-                            <div
-                                className="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 px-3 rounded-3 mb-3"
-                                style={{ background: 'var(--pk-surface-subtle)', fontSize: '0.78rem' }}
+                            <button
+                                type="button"
+                                className="btn pk-btn-ghost btn-sm p-1"
+                                onClick={closeFaceModal}
+                                disabled={submitting}
                             >
-                                <span className="d-inline-flex align-items-center gap-1 tabular-nums">
-                                    <MapPin size={13} style={{ color: 'var(--pk-accent)' }} />
-                                    GPS {gpsPayload.predicted_work_type}: {gpsPayload.latitude.toFixed(5)}, {gpsPayload.longitude.toFixed(5)}
-                                </span>
-                                <span className="d-inline-flex align-items-center gap-1 text-success fw-semibold tabular-nums">
-                                    <CheckCircle2 size={13} /> Rencana: {planLen} karakter
-                                </span>
-                            </div>
+                                <X size={16} />
+                            </button>
+                        </div>
 
-                            {errors.face && <div className="alert alert-danger py-2 px-3 small mb-3">{errors.face}</div>}
+                        <div
+                            className="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 px-3 rounded-3 mb-3"
+                            style={{ background: 'var(--pk-surface-subtle)', border: '1px solid var(--pk-border)', fontSize: '0.78rem' }}
+                        >
+                            <span className="d-inline-flex align-items-center gap-1 tabular-nums">
+                                <MapPin size={13} style={{ color: 'var(--pk-accent)' }} />
+                                {gpsPayload.predicted_work_type}: {gpsPayload.latitude.toFixed(5)}, {gpsPayload.longitude.toFixed(5)}
+                            </span>
+                            <span className="d-inline-flex align-items-center gap-1 fw-semibold tabular-nums" style={{ color: 'var(--pk-success)' }}>
+                                <CheckCircle2 size={13} /> Rencana: {planLen} karakter
+                            </span>
+                        </div>
 
-                            <FaceScannerWidget
-                                embedded
-                                title=""
-                                onCaptured={setFaceCapture}
-                            />
+                        {errors.face && <div className="pk-banner pk-banner-danger mb-3">{errors.face}</div>}
 
-                            <div className="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
-                                <button
-                                    type="button"
-                                    className="btn btn-outline-secondary"
-                                    onClick={closeFaceModal}
-                                    disabled={submitting}
-                                >
-                                    Batal
-                                </button>
-                                <button
-                                    type="button"
-                                    className="btn pk-btn-primary d-inline-flex align-items-center gap-2"
-                                    onClick={handleConfirmClockIn}
-                                    disabled={!faceCapture || submitting}
-                                >
-                                    <Play size={15} />
-                                    {submitting
-                                        ? 'Memproses Clock-In...'
-                                        : !faceCapture
-                                        ? 'Pindai Wajah Dulu'
-                                        : 'Konfirmasi Wajah & Mulai Kerja'}
-                                </button>
-                            </div>
+                        <FaceScannerWidget embedded title="" onCaptured={setFaceCapture} />
+
+                        <div className="d-flex justify-content-end gap-2 mt-4 pt-3" style={{ borderTop: '1px solid var(--pk-border)' }}>
+                            <button
+                                type="button"
+                                className="btn pk-btn-ghost px-3"
+                                onClick={closeFaceModal}
+                                disabled={submitting}
+                            >
+                                Batal
+                            </button>
+                            <button
+                                type="button"
+                                className="btn pk-btn-primary d-inline-flex align-items-center gap-2 px-4"
+                                onClick={handleConfirmClockIn}
+                                disabled={!faceCapture || submitting}
+                            >
+                                <Play size={15} />
+                                {submitting
+                                    ? 'Memproses Clock-In...'
+                                    : !faceCapture
+                                    ? 'Pindai Wajah Dulu'
+                                    : 'Konfirmasi & Mulai Kerja'}
+                            </button>
                         </div>
                     </div>
                 </div>
