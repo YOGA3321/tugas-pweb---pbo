@@ -14,11 +14,22 @@ APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$APP_DIR"
 
 MODE="${1:-deploy}"
+
+# Auto-deteksi PHP 8.5 / 8.4 (termasuk path alt-php di Hostinger)
+if [ -z "${PHP_BIN:-}" ]; then
+    for candidate in /opt/alt/php85/usr/bin/php php85 /usr/bin/php85 /opt/alt/php84/usr/bin/php php84 /usr/bin/php84 php; do
+        if command -v "$candidate" >/dev/null 2>&1 || [ -x "$candidate" ]; then
+            PHP_BIN="$candidate"
+            break
+        fi
+    done
+fi
 PHP_BIN="${PHP_BIN:-php}"
 
 echo "=================================================="
 echo " PresensiKu Deploy Helper [$MODE]"
-echo " Folder: $APP_DIR"
+echo " Folder : $APP_DIR"
+echo " PHP    : $("$PHP_BIN" -r 'echo PHP_VERSION;') ($PHP_BIN)"
 echo "=================================================="
 
 # Mode khusus bersihkan cache saja
@@ -51,10 +62,11 @@ if grep -qE '^APP_KEY=[[:space:]]*$' .env; then
     "$PHP_BIN" artisan key:generate --force
 fi
 
-# Install dependensi PHP via Composer jika tersedia
+# Install dependensi PHP via Composer menggunakan binary PHP yang terdeteksi (mis. PHP 8.5)
 if command -v composer >/dev/null 2>&1; then
+    COMPOSER_BIN="$(command -v composer)"
     echo "-> Menjalankan composer install (--no-dev --optimize-autoloader)..."
-    composer install --no-dev --optimize-autoloader --no-interaction
+    "$PHP_BIN" "$COMPOSER_BIN" install --no-dev --optimize-autoloader --no-interaction
 else
     echo "-> [Skip] Composer CLI tidak ditemukan di PATH, pastikan vendor/ sudah terpasang."
 fi
