@@ -1,0 +1,32 @@
+{
+    "$schema": "https://www.schemastore.org/package.json",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "vite build",
+        "dev": "vite"
+    },
+    "devDependencies": {
+        "concurrently": "^10.0.3",
+        "laravel-vite-plugin": "^3.1",
+        "vite": "^8.0.0"
+    },
+    "optionalDependencies": {
+        "@laravel/multiplex": "^0.4.1"
+    },
+    "dependencies": {
+        "@inertiajs/react": "^3.11.0",
+        "@popperjs/core": "^2.11.8",
+        "@types/leaflet": "^1.9.23",
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
+        "@vitejs/plugin-react": "^6.3.1",
+        "@vladmandic/face-api": "^1.7.15",
+        "bootstrap": "^5.3.9",
+        "leaflet": "^1.9.4",
+        "lucide-react": "^1.91.0",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "typescript": "^7.0.2"
+    }
+}

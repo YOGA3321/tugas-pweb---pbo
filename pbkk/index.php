@@ -167,12 +167,12 @@
                 <p>Implementasi PRD aplikasi pemesanan tiket online TIKETIN berbasis CodeIgniter 4, RBAC 4 peran, Midtrans Webhook SHA-512, E-Ticket QR, dan console admin bergaya shadcn/ui.</p>
             </a>
 
-            <!-- <div class="tugas-card" style="cursor: default;">
-                <span class="badge-status">Mendatang</span>
+            <a href="eas/" class="tugas-card">
+                <span class="badge-status" style="background: rgba(16, 185, 129, 0.15); color: #059669;">Tersedia</span>
                 <div class="card-icon">🎯</div>
-                <h2>Evaluasi Akhir Semester (EAS)</h2>
-                <p>Aplikasi fullstack terintegrasi dengan sistem keamanan, dashboard manajemen, dan integrasi API eksternal.</p>
-            </div> -->
+                <h2>Evaluasi Akhir Semester (EAS): PresensiKu</h2>
+                <p>Sistem presensi kerja multi-user HRD berbasis Laravel 13, TypeScript, Bootstrap 5, Face Recognition 128D, &amp; OpenStreetMap Anti-Fake GPS.</p>
+            </a>
         </main>
 
         <footer class="portal-footer">
