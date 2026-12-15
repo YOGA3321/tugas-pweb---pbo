@@ -158,7 +158,9 @@ export default function OsmLocationCard({ offices, onLocationReady }: Props) {
                 color: '#0369a1',
                 fillColor: '#0284c7',
                 fillOpacity: 1,
-            }).addTo(map);
+            })
+                .addTo(map)
+                .bindPopup(`<strong>${office.name}</strong><br/>Titik Kantor · Radius WFO: ${office.radius_meters}m`);
         });
 
         userLayerRef.current = L.layerGroup().addTo(map);
@@ -264,6 +266,29 @@ export default function OsmLocationCard({ offices, onLocationReady }: Props) {
             )}
 
             <div ref={mapContainerRef} className="pk-map-box" style={{ height: 260 }} />
+
+            <div className="d-flex flex-wrap align-items-center gap-3 mt-2 pt-1" style={{ fontSize: '0.76rem', color: 'var(--pk-muted)' }}>
+                <span className="d-inline-flex align-items-center gap-1">
+                    <span
+                        className="d-inline-block rounded-circle"
+                        style={{
+                            width: 11,
+                            height: 11,
+                            backgroundColor: '#38bdf8',
+                            border: '2px solid #0284c7',
+                        }}
+                    />
+                    Lingkaran &amp; Titik Biru = Kantor Pusat (Radius WFO)
+                </span>
+                <span className="d-inline-flex align-items-center gap-1">
+                    <span className="d-inline-block rounded-circle" style={{ width: 10, height: 10, backgroundColor: '#16a34a' }} />
+                    Titik Hijau = Posisi Anda (WFO)
+                </span>
+                <span className="d-inline-flex align-items-center gap-1">
+                    <span className="d-inline-block rounded-circle" style={{ width: 10, height: 10, backgroundColor: '#d97706' }} />
+                    Titik Oranye = Posisi Anda (WFA)
+                </span>
+            </div>
         </div>
     );
 }

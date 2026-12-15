@@ -1,35 +1,68 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
-import { CheckCircle2, ScanFace } from 'lucide-react';
+import { CheckCircle2, ScanFace, ShieldAlert, UserCheck, Users } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import FaceScannerWidget from '@/Components/FaceScannerWidget';
 import type { CapturedFaceResult } from '@/lib/faceApi';
 import type { SharedPageProps } from '@/types';
 
-interface Props {
-    faceData: {
-        status: string;
-        driver: string;
-        quality_score: number | null;
-        last_scanned_at: string | null;
-        descriptor_length: number;
-    } | null;
-    activeDriver: string;
+interface FaceSummary {
+    status: string;
+    driver: string;
+    quality_score: number | null;
+    last_scanned_at: string | null;
+    descriptor_length: number;
 }
 
-export default function FaceIndex({ faceData, activeDriver }: Props) {
-    const { errors } = usePage<SharedPageProps>().props;
+interface ManageableUser {
+    id: number;
+    name: string;
+    email: string;
+    employee_code?: string | null;
+    position?: string | null;
+    role_name?: string | null;
+    department_name?: string | null;
+    face_data: FaceSummary | null;
+}
+
+interface Props {
+    faceData: FaceSummary | null;
+    activeDriver: string;
+    canEnrollOthers: boolean;
+    manageableUsers: ManageableUser[];
+    initialTargetUserId: number;
+}
+
+export default function FaceIndex({
+    faceData,
+    activeDriver,
+    canEnrollOthers,
+    manageableUsers,
+    initialTargetUserId,
+}: Props) {
+    const { auth, errors } = usePage<SharedPageProps>().props;
     const [capture, setCapture] = useState<CapturedFaceResult | null>(null);
+    const [targetUserId, setTargetUserId] = useState<number>(initialTargetUserId || auth.user?.id || 0);
     const [saving, setSaving] = useState(false);
+
+    const selectedTarget = useMemo(
+        () => manageableUsers.find((u) => u.id === targetUserId) || null,
+        [manageableUsers, targetUserId]
+    );
+
+    const displayedFaceData: FaceSummary | null = canEnrollOthers
+        ? selectedTarget?.face_data || null
+        : faceData;
 
     const handleEnroll = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!capture) return;
+        if (!canEnrollOthers || !capture || !targetUserId) return;
         setSaving(true);
 
         router.post(
             '/face/enroll',
             {
+                target_user_id: targetUserId,
                 face_descriptor: capture.descriptor,
                 face_snapshot: capture.snapshotBase64,
                 quality_score: capture.qualityScore,
@@ -40,37 +73,96 @@ export default function FaceIndex({ faceData, activeDriver }: Props) {
         );
     };
 
+    const handleVerifyTest = () => {
+        if (!capture) return;
+        setSaving(true);
+
+        router.post(
+            '/face/verify-test',
+            {
+                face_descriptor: capture.descriptor,
+                face_snapshot: capture.snapshotBase64,
+            },
+            {
+                onFinish: () => setSaving(false),
+            }
+        );
+    };
+
+    const pageTitle = canEnrollOthers ? 'Manajemen & Verifikasi Wajah' : 'Cek Kecocokan Wajah';
+    const scannerTitle = canEnrollOthers
+        ? `Pindai Wajah untuk: ${selectedTarget?.name || 'Pengguna'}`
+        : 'Pindai Wajah untuk Cek Kecocokan Data Biometrik';
+
     return (
-        <AppLayout title="Verifikasi & Registrasi Wajah" activePath="/face">
-            <Head title="Verifikasi Wajah" />
+        <AppLayout title={pageTitle} activePath="/face">
+            <Head title={pageTitle} />
 
             <div className="row g-4">
                 <div className="col-12 col-lg-7">
                     <FaceScannerWidget
-                        title="Pindai Wajah untuk Pendaftaran Biometrik"
+                        title={scannerTitle}
                         onCaptured={setCapture}
                     />
                 </div>
 
-                <div className="col-12 col-lg-5">
+                <div className="col-12 col-lg-5 d-flex flex-column gap-4">
                     <div className="pk-card p-3 p-md-4">
-                        <div className="d-flex align-items-center gap-2 mb-3">
-                            <ScanFace size={20} style={{ color: 'var(--pk-accent)' }} />
-                            <h2 className="h6 fw-bold mb-0">Status Profil Wajah</h2>
+                        <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
+                            <div className="d-flex align-items-center gap-2">
+                                <ScanFace size={20} style={{ color: 'var(--pk-accent)' }} />
+                                <h2 className="h6 fw-bold mb-0">
+                                    {canEnrollOthers ? 'Pendaftaran Biometrik (HRD & Admin)' : 'Status Profil Wajah Anda'}
+                                </h2>
+                            </div>
+                            <span className="pk-badge-soft pk-badge-accent text-uppercase">{activeDriver}</span>
                         </div>
 
                         {errors.face && <div className="alert alert-danger py-2 px-3 small">{errors.face}</div>}
 
+                        {canEnrollOthers ? (
+                            <>
+                                <div className="mb-3">
+                                    <label className="form-label small fw-semibold d-flex align-items-center gap-1">
+                                        <Users size={14} /> Pilih Karyawan / Pengguna Target
+                                    </label>
+                                    <select
+                                        className="form-select"
+                                        value={targetUserId}
+                                        onChange={(e) => setTargetUserId(Number(e.target.value))}
+                                    >
+                                        {manageableUsers.map((u) => (
+                                            <option key={u.id} value={u.id}>
+                                                {u.name} {u.employee_code ? `(${u.employee_code})` : ''} — {u.face_data?.status === 'scanned' ? 'Sudah Terdaftar' : 'Belum Terdaftar'}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {selectedTarget && (
+                                        <div className="mt-1" style={{ fontSize: '0.76rem', color: 'var(--pk-muted)' }}>
+                                            {selectedTarget.role_name} · {selectedTarget.department_name || 'Umum'} · {selectedTarget.email}
+                                        </div>
+                                    )}
+                                </div>
+                            </>
+                        ) : (
+                            <div className="alert alert-info py-2 px-3 small d-flex align-items-start gap-2 mb-3">
+                                <ShieldAlert size={16} className="flex-shrink-0 mt-1" />
+                                <div>
+                                    Anda dapat menguji apakah wajah Anda cocok dengan data biometrik tersimpan. Pendaftaran atau pembaruan data wajah hanya dapat dilakukan oleh <strong>HRD / Super Admin</strong>.
+                                </div>
+                            </div>
+                        )}
+
                         <div className="p-3 rounded-3 mb-3" style={{ background: 'var(--pk-surface-subtle)', fontSize: '0.86rem' }}>
                             <div className="d-flex justify-content-between mb-2">
-                                <span style={{ color: 'var(--pk-muted)' }}>Driver Aktif</span>
-                                <strong className="text-uppercase">{activeDriver}</strong>
+                                <span style={{ color: 'var(--pk-muted)' }}>Pemilik Data</span>
+                                <strong>{canEnrollOthers ? selectedTarget?.name : auth.user?.name}</strong>
                             </div>
                             <div className="d-flex justify-content-between mb-2">
-                                <span style={{ color: 'var(--pk-muted)' }}>Status</span>
-                                {faceData?.status === 'scanned' ? (
+                                <span style={{ color: 'var(--pk-muted)' }}>Status Biometrik</span>
+                                {displayedFaceData?.status === 'scanned' ? (
                                     <span className="pk-badge-soft pk-badge-success">
-                                        <CheckCircle2 size={13} /> Terdaftar ({faceData.descriptor_length}D)
+                                        <CheckCircle2 size={13} /> Terdaftar ({displayedFaceData.descriptor_length}D)
                                     </span>
                                 ) : (
                                     <span className="pk-badge-soft pk-badge-danger">Belum Terdaftar</span>
@@ -78,19 +170,53 @@ export default function FaceIndex({ faceData, activeDriver }: Props) {
                             </div>
                             <div className="d-flex justify-content-between">
                                 <span style={{ color: 'var(--pk-muted)' }}>Terakhir Diperbarui</span>
-                                <strong>{faceData?.last_scanned_at || '-'}</strong>
+                                <strong>{displayedFaceData?.last_scanned_at || '-'}</strong>
                             </div>
                         </div>
 
-                        <form onSubmit={handleEnroll}>
+                        {canEnrollOthers ? (
+                            <div className="d-flex flex-column gap-2">
+                                <form onSubmit={handleEnroll}>
+                                    <button
+                                        type="submit"
+                                        className="btn pk-btn-primary w-100 py-2"
+                                        disabled={!capture || saving || !targetUserId}
+                                    >
+                                        {saving
+                                            ? 'Menyimpan Data Wajah...'
+                                            : targetUserId === auth.user?.id
+                                            ? 'Simpan / Perbarui Wajah Saya'
+                                            : `Daftarkan Wajah ${selectedTarget?.name || 'Karyawan'}`}
+                                    </button>
+                                </form>
+
+                                {faceData?.status === 'scanned' && (
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-secondary w-100 py-2 d-flex align-items-center justify-content-center gap-2"
+                                        disabled={!capture || saving}
+                                        onClick={handleVerifyTest}
+                                    >
+                                        <UserCheck size={16} />
+                                        Uji Kecocokan Wajah Saya
+                                    </button>
+                                )}
+                            </div>
+                        ) : faceData?.status === 'scanned' ? (
                             <button
-                                type="submit"
-                                className="btn pk-btn-primary w-100 py-2"
+                                type="button"
+                                className="btn pk-btn-primary w-100 py-2 d-flex align-items-center justify-content-center gap-2"
                                 disabled={!capture || saving}
+                                onClick={handleVerifyTest}
                             >
-                                {saving ? 'Menyimpan Data Wajah...' : 'Simpan / Perbarui Data Wajah Saya'}
+                                <UserCheck size={16} />
+                                {saving ? 'Memverifikasi Wajah...' : 'Cek Apakah Wajah Saya Cocok'}
                             </button>
-                        </form>
+                        ) : (
+                            <div className="alert alert-warning mb-0 py-2 px-3 small">
+                                Data wajah Anda belum terdaftar. Silakan temui <strong>HRD / Super Admin</strong> untuk pendaftaran wajah pertama kali.
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>

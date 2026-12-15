@@ -5,9 +5,14 @@ import { captureFaceFromVideo, ensureFaceModelsLoaded, type CapturedFaceResult }
 interface Props {
     title?: string;
     onCaptured: (result: CapturedFaceResult | null) => void;
+    embedded?: boolean;
 }
 
-export default function FaceScannerWidget({ title = 'Verifikasi Wajah Live (Face Recognition)', onCaptured }: Props) {
+export default function FaceScannerWidget({
+    title = 'Verifikasi Wajah Live (Face Recognition)',
+    onCaptured,
+    embedded = false,
+}: Props) {
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const streamRef = useRef<MediaStream | null>(null);
 
@@ -80,10 +85,10 @@ export default function FaceScannerWidget({ title = 'Verifikasi Wajah Live (Face
     };
 
     return (
-        <div className="pk-card p-3 p-md-4">
+        <div className={embedded ? '' : 'pk-card p-3 p-md-4'}>
             <div className="d-flex justify-content-between align-items-center gap-2 mb-3">
                 <div>
-                    <h2 className="h6 fw-bold mb-1">{title}</h2>
+                    {title && <h2 className="h6 fw-bold mb-1">{title}</h2>}
                     <div style={{ fontSize: '0.78rem', color: 'var(--pk-muted)' }}>
                         Ekstraksi vektor wajah 128D langsung di browser (aman di Shared Hosting).
                     </div>

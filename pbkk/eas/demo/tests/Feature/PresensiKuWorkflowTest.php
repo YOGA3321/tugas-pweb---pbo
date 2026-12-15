@@ -155,4 +155,46 @@ class PresensiKuWorkflowTest extends TestCase
 
         $this->actingAs($admin)->get('/hrd/export-csv')->assertStatus(200);
     }
+
+    public function test_only_admin_or_hrd_can_enroll_faces_while_staff_can_only_verify_match(): void
+    {
+        $staff = User::where('email', 'staff@presensiku.test')->firstOrFail();
+        $supervisor = User::where('email', 'supervisor@presensiku.test')->firstOrFail();
+        $hrd = User::where('email', 'hrd@presensiku.test')->firstOrFail();
+
+        $sampleVector = array_map(fn ($i) => round(cos($i * 0.2) * 0.14, 5), range(1, 128));
+
+        // 1. Karyawan biasa & Supervisor dilarang mendaftarkan wajah (sendiri maupun orang lain)
+        $this->actingAs($staff)->post('/face/enroll', [
+            'target_user_id' => $staff->id,
+            'face_descriptor' => $sampleVector,
+        ])->assertStatus(403);
+
+        $this->actingAs($supervisor)->post('/face/enroll', [
+            'target_user_id' => $supervisor->id,
+            'face_descriptor' => $sampleVector,
+        ])->assertStatus(403);
+
+        // 2. HRD / Super Admin dapat mendaftarkan wajah milik orang lain (mis. Supervisor)
+        $this->actingAs($hrd)->post('/face/enroll', [
+            'target_user_id' => $supervisor->id,
+            'face_descriptor' => $sampleVector,
+            'quality_score' => 94.5,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertEquals('scanned', $supervisor->fresh()->faceData?->status);
+
+        // 3. Karyawan hanya bisa melakukan cek kecocokan wajah (/face/verify-test)
+        $wrongVector = array_fill(0, 128, 0.8);
+        $this->actingAs($staff)->post('/face/verify-test', [
+            'face_descriptor' => $wrongVector,
+        ])->assertSessionHasErrors(['face']);
+
+        $rightVector = $staff->faceData->getDescriptorVector();
+        $matchRes = $this->actingAs($staff)->post('/face/verify-test', [
+            'face_descriptor' => $rightVector,
+        ]);
+        $matchRes->assertSessionHasNoErrors();
+        $this->assertStringContainsString('Wajah terverifikasi cocok', (string) session('success'));
+    }
 }

@@ -12,32 +12,115 @@ class FaceController extends Controller
 {
     public function index(Request $request, FaceRecognitionService $faceService)
     {
-        $user = $request->user()->load('faceData');
+        $authUser = $request->user()->load(['faceData', 'role']);
+        $canEnrollOthers = $authUser->hasPermission('admin.users');
+
+        $manageableUsers = [];
+        $initialTargetUserId = $authUser->id;
+
+        if ($canEnrollOthers) {
+            $manageableUsers = User::with([
+                'role:id,name,slug',
+                'department:id,name',
+                'faceData:id,user_id,status,driver,quality_score,last_scanned_at,face_descriptor',
+            ])
+                ->orderBy('name')
+                ->get()
+                ->map(fn (User $u) => [
+                    'id' => $u->id,
+                    'name' => $u->name,
+                    'email' => $u->email,
+                    'employee_code' => $u->employee_code,
+                    'position' => $u->position,
+                    'role_name' => $u->role?->name,
+                    'department_name' => $u->department?->name,
+                    'face_data' => $u->faceData ? [
+                        'status' => $u->faceData->status,
+                        'driver' => $u->faceData->driver,
+                        'quality_score' => $u->faceData->quality_score,
+                        'last_scanned_at' => $u->faceData->last_scanned_at?->format('d M Y H:i'),
+                        'descriptor_length' => count($u->faceData->getDescriptorVector() ?? []),
+                    ] : null,
+                ])
+                ->values()
+                ->all();
+
+            $requestedUserId = $request->integer('user_id');
+            if ($requestedUserId && collect($manageableUsers)->contains('id', $requestedUserId)) {
+                $initialTargetUserId = $requestedUserId;
+            }
+        }
 
         return Inertia::render('Face/Index', [
-            'faceData' => $user->faceData ? [
-                'status' => $user->faceData->status,
-                'driver' => $user->faceData->driver,
-                'quality_score' => $user->faceData->quality_score,
-                'last_scanned_at' => $user->faceData->last_scanned_at?->format('d M Y H:i'),
-                'descriptor_length' => count($user->faceData->getDescriptorVector() ?? []),
+            'faceData' => $authUser->faceData ? [
+                'status' => $authUser->faceData->status,
+                'driver' => $authUser->faceData->driver,
+                'quality_score' => $authUser->faceData->quality_score,
+                'last_scanned_at' => $authUser->faceData->last_scanned_at?->format('d M Y H:i'),
+                'descriptor_length' => count($authUser->faceData->getDescriptorVector() ?? []),
             ] : null,
             'activeDriver' => $faceService->activeDriver(),
+            'canEnrollOthers' => $canEnrollOthers,
+            'manageableUsers' => $manageableUsers,
+            'initialTargetUserId' => $initialTargetUserId,
         ]);
     }
 
     public function enroll(Request $request, FaceRecognitionService $faceService)
     {
+        $actor = $request->user();
+        abort_unless(
+            $actor->hasPermission('admin.users'),
+            403,
+            'Hanya Super Admin atau HRD yang berwenang mendaftarkan data biometrik wajah.'
+        );
+
+        $validated = $request->validate([
+            'target_user_id' => ['nullable', 'integer', 'exists:users,id'],
+        ]);
+
+        $targetUser = isset($validated['target_user_id'])
+            ? User::with('faceData')->findOrFail($validated['target_user_id'])
+            : $actor->load('faceData');
+
         $faceData = $faceService->enroll(
-            $request->user(),
+            $targetUser,
             $request->input('face_descriptor'),
             $request->input('face_snapshot'),
             $request->input('quality_score') ? (float) $request->input('quality_score') : null
         );
 
-        AttendanceAuditLog::record($request->user()->id, 'face.enrolled', 'Registrasi data wajah baru (' . $faceData->driver . ')');
+        $logDescription = $targetUser->id === $actor->id
+            ? "Mendaftarkan data wajah pribadi ({$faceData->driver})"
+            : "Mendaftarkan data wajah untuk {$targetUser->name} ({$faceData->driver})";
 
-        return back()->with('success', 'Data biometrik wajah berhasil didaftarkan dan siap digunakan untuk Clock-In.');
+        AttendanceAuditLog::record($actor->id, 'face.enrolled', $logDescription);
+
+        return back()->with(
+            'success',
+            "Data biometrik wajah milik {$targetUser->name} berhasil didaftarkan dan siap digunakan untuk Clock-In."
+        );
+    }
+
+    public function verifyTest(Request $request, FaceRecognitionService $faceService)
+    {
+        $user = $request->user()->load('faceData');
+        $result = $faceService->verifyForUser(
+            $user,
+            $request->input('face_descriptor'),
+            $request->input('face_snapshot'),
+            false
+        );
+
+        return back()->with(
+            'success',
+            sprintf(
+                'Wajah terverifikasi cocok (%.1f%%, jarak %.3f) dengan biometrik %s.',
+                $result['confidence'],
+                $result['distance'],
+                $user->name
+            )
+        );
     }
 
     public function resetUserFace(Request $request, User $user)
@@ -45,6 +128,6 @@ class FaceController extends Controller
         $user->faceData()?->delete();
         AttendanceAuditLog::record($request->user()->id, 'face.reset', "Mereset data wajah milik {$user->name}");
 
-        return back()->with('success', "Data wajah milik {$user->name} telah direset. User wajib mendaftar ulang.");
+        return back()->with('success', "Data wajah milik {$user->name} telah direset. HRD/Admin perlu mendaftarkan ulang.");
     }
 }

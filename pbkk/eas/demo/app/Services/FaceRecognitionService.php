@@ -76,19 +76,25 @@ class FaceRecognitionService
      *
      * @return array{is_identical:bool, confidence:float, distance:float, snapshot_path:?string}
      */
-    public function verifyForUser(User $user, ?array $liveDescriptor, ?string $snapshotBase64): array
-    {
+    public function verifyForUser(
+        User $user,
+        ?array $liveDescriptor,
+        ?string $snapshotBase64,
+        bool $saveSnapshot = true
+    ): array {
         $faceData = $user->faceData;
         if (! $faceData || $faceData->status !== 'scanned') {
             throw ValidationException::withMessages([
-                'face' => 'Data wajah Anda belum terdaftar. Silakan registrasi wajah terlebih dahulu di menu Verifikasi Wajah.',
+                'face' => 'Data wajah Anda belum terdaftar. Silakan hubungi HRD atau Super Admin untuk pendaftaran biometrik wajah.',
             ]);
         }
 
-        $snapshotPath = $this->saveBase64Image(
-            $snapshotBase64,
-            'attendance-snaps/' . $user->id . '_' . now()->format('Ymd_His') . '.jpg'
-        );
+        $snapshotPath = $saveSnapshot
+            ? $this->saveBase64Image(
+                $snapshotBase64,
+                'attendance-snaps/' . $user->id . '_' . now()->format('Ymd_His') . '.jpg'
+            )
+            : null;
 
         if ($this->activeDriver() === 'browser') {
             $enrolled = $faceData->getDescriptorVector();

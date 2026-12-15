@@ -200,6 +200,15 @@ html, body {
     color: #ffffff;
 }
 
+.pk-btn-primary:disabled,
+.pk-btn-primary.disabled {
+    background-color: var(--pk-accent);
+    border-color: var(--pk-accent);
+    color: #ffffff;
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 .pk-badge-soft {
     display: inline-flex;
     align-items: center;

@@ -26,9 +26,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/attendance/clock-out', [AttendanceController::class, 'clockOut'])->name('attendance.clock-out');
         Route::post('/attendance/realisasi', [AttendanceController::class, 'updateRealisasi'])->name('attendance.realisasi');
 
-        // Registrasi Face Recognition Pribadi
+        // Verifikasi Wajah & Registrasi Biometrik (Enrollment khusus HRD/Super Admin)
         Route::get('/face', [FaceController::class, 'index'])->name('face.index');
-        Route::post('/face/enroll', [FaceController::class, 'enroll'])->name('face.enroll');
+        Route::post('/face/verify-test', [FaceController::class, 'verifyTest'])->name('face.verify-test');
+        Route::post('/face/enroll', [FaceController::class, 'enroll'])
+            ->middleware('perm:admin.users')
+            ->name('face.enroll');
     });
 
     // Modul Cuti Pribadi

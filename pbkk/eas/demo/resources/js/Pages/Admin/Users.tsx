@@ -1,5 +1,6 @@
-import React from 'react';
-import { Head, router, useForm } from '@inertiajs/react';
+import React, { useState } from 'react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Eye, EyeOff } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import type { Department, Role } from '@/types';
 
@@ -26,6 +27,7 @@ export default function AdminUsers({
     roles: Role[];
     departments: Department[];
 }) {
+    const [showInitPassword, setShowInitPassword] = useState(false);
     const form = useForm({
         name: '',
         email: '',
@@ -75,7 +77,24 @@ export default function AdminUsers({
                                     </select>
                                 </div>
                             </div>
-                            <input type="password" className="form-control form-control-sm" placeholder="Password Awal" value={form.data.password} onChange={(e) => form.setData('password', e.target.value)} required />
+                            <div className="input-group input-group-sm">
+                                <input
+                                    type={showInitPassword ? 'text' : 'password'}
+                                    className="form-control form-control-sm"
+                                    placeholder="Password Awal"
+                                    value={form.data.password}
+                                    onChange={(e) => form.setData('password', e.target.value)}
+                                    required
+                                />
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-secondary d-inline-flex align-items-center"
+                                    onClick={() => setShowInitPassword((v) => !v)}
+                                    aria-label={showInitPassword ? 'Sembunyikan password' : 'Lihat password'}
+                                >
+                                    {showInitPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                                </button>
+                            </div>
                             <button type="submit" className="btn pk-btn-primary btn-sm py-2 mt-1" disabled={form.processing}>Simpan Pengguna</button>
                         </form>
                     </div>
@@ -106,7 +125,7 @@ export default function AdminUsers({
                                             <td>
                                                 <select
                                                     className="form-select form-select-sm"
-                                                    style={{ minWidth: 140 }}
+                                                    style={{ minWidth: 165 }}
                                                     value={u.role_id}
                                                     onChange={(e) => updateRole(u, Number(e.target.value), u.status)}
                                                 >
@@ -116,6 +135,7 @@ export default function AdminUsers({
                                             <td>
                                                 <select
                                                     className="form-select form-select-sm"
+                                                    style={{ minWidth: 96 }}
                                                     value={u.status}
                                                     onChange={(e) => updateRole(u, u.role_id, e.target.value)}
                                                 >
@@ -125,8 +145,14 @@ export default function AdminUsers({
                                             </td>
                                             <td>
                                                 {u.face_data?.status === 'scanned' ? (
-                                                    <div className="d-flex align-items-center gap-1">
+                                                    <div className="d-flex flex-wrap align-items-center gap-1">
                                                         <span className="pk-badge-soft pk-badge-success">Terdaftar</span>
+                                                        <Link
+                                                            href={`/face?user_id=${u.id}`}
+                                                            className="btn btn-outline-primary btn-sm py-0 px-2"
+                                                        >
+                                                            Perbarui
+                                                        </Link>
                                                         <button
                                                             type="button"
                                                             className="btn btn-outline-danger btn-sm py-0 px-2"
@@ -136,7 +162,15 @@ export default function AdminUsers({
                                                         </button>
                                                     </div>
                                                 ) : (
-                                                    <span className="pk-badge-soft pk-badge-neutral">Belum</span>
+                                                    <div className="d-flex flex-wrap align-items-center gap-1">
+                                                        <span className="pk-badge-soft pk-badge-neutral">Belum</span>
+                                                        <Link
+                                                            href={`/face?user_id=${u.id}`}
+                                                            className="btn btn-outline-primary btn-sm py-0 px-2"
+                                                        >
+                                                            Daftarkan
+                                                        </Link>
+                                                    </div>
                                                 )}
                                             </td>
                                         </tr>

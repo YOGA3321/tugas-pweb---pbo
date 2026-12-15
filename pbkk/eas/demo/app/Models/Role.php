@@ -16,7 +16,7 @@ class Role extends Model
         'hrd.schedules' => 'Kelola Jadwal Shift & Hari Libur',
         'hrd.leaves' => 'Persetujuan Pengajuan Cuti',
         'hrd.reports' => 'Koreksi Presensi & Export Rekap CSV',
-        'admin.users' => 'Manajemen Karyawan & Reset Wajah',
+        'admin.users' => 'Manajemen Karyawan, Registrasi & Reset Wajah',
         'admin.roles' => 'Manajemen Role Dinamis & Hak Akses',
         'admin.locations' => 'Pengaturan Lokasi Kantor (OpenStreetMap)',
     ];
