@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    'azure_face' => [
+        'driver' => env('FACE_DRIVER', 'browser'),
+        'key' => env('AZURE_FACE_KEY', ''),
+        'secondary_key' => env('AZURE_FACE_KEY_2') ?: env('AZURE_FACE_KEY_SECONDARY', ''),
+        'endpoint' => env('AZURE_FACE_ENDPOINT', ''),
+        'max_distance' => (float) env('FACE_MAX_DISTANCE', 0.48),
+        'min_confidence' => (float) env('AZURE_FACE_MIN_CONFIDENCE', 0.60),
+    ],
+
 ];

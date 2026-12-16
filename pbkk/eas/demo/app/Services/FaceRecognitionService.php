@@ -15,12 +15,12 @@ class FaceRecognitionService
 {
     public function activeDriver(): string
     {
-        return (string) env('FACE_DRIVER', 'browser') === 'azure' ? 'azure' : 'browser';
+        return (string) config('services.azure_face.driver', 'browser') === 'azure' ? 'azure' : 'browser';
     }
 
     public function maxAllowedDistance(): float
     {
-        return (float) env('FACE_MAX_DISTANCE', 0.48);
+        return (float) config('services.azure_face.max_distance', 0.48);
     }
 
     public function enroll(User $user, ?array $descriptor, ?string $snapshotBase64, ?float $qualityScore = null): UserFaceData
@@ -60,7 +60,7 @@ class FaceRecognitionService
             return $record;
         }
 
-        // Adapter opsional Azure Cognitive Services Face API (meniru alur prodistik)
+        // Adapter Azure Cognitive Services Face API (selaras dengan prodistik)
         $snapshotPath = $this->saveBase64Image(
             $snapshotBase64,
             "faces/user_{$user->id}_" . now()->format('YmdHis_u')
@@ -70,7 +70,8 @@ class FaceRecognitionService
         }
 
         try {
-            $azureData = $this->detectAzureFace(Storage::disk('local')->get($snapshotPath));
+            $rawBytes = Storage::disk('local')->get($snapshotPath);
+            $azureData = $this->detectAzureFace($rawBytes);
         } catch (\Throwable $e) {
             $this->deleteStoredFile($snapshotPath);
             throw $e;
@@ -83,7 +84,7 @@ class FaceRecognitionService
                 'face_descriptor' => null,
                 'persisted_face_id' => $azureData['faceId'] ?? null,
                 'image_path' => $snapshotPath,
-                'quality_score' => 95.0,
+                'quality_score' => $azureData['quality_score'] ?? 95.0,
                 'status' => 'scanned',
                 'error_message' => null,
                 'last_scanned_at' => now(),
@@ -156,21 +157,51 @@ class FaceRecognitionService
             ];
         }
 
-        // Adapter opsional Azure Face Verification
+        // Adapter Azure Cognitive Services Face Verification (1-to-1 /detect + /verify sesuai prodistik)
+        $liveBytes = $this->decodeBase64Bytes($snapshotBase64);
+        if (! $liveBytes) {
+            throw ValidationException::withMessages(['face' => 'Snapshot wajah live wajib disertakan untuk verifikasi Azure Face AI.']);
+        }
+
+        if (! $faceData->image_path || ! Storage::disk('local')->exists($faceData->image_path)) {
+            throw ValidationException::withMessages([
+                'face' => "File foto wajah terdaftar milik {$user->name} tidak ditemukan di server. Hubungi HRD/Admin untuk pendaftaran ulang.",
+            ]);
+        }
+
+        $enrolledBytes = Storage::disk('local')->get($faceData->image_path);
+
+        $liveFace = $this->detectAzureFace($liveBytes);
+        $storedFace = $this->detectAzureFace($enrolledBytes);
+        $verifyResult = $this->verifyAzureFaceIds($liveFace['faceId'], $storedFace['faceId']);
+
+        $minConf = (float) config('services.azure_face.min_confidence', 0.60);
+        $rawConf = (float) ($verifyResult['confidence'] ?? 0.0);
+        $confidencePct = round($rawConf * 100.0, 1);
+        $isMatch = (bool) ($verifyResult['is_identical'] ?? false) && $rawConf >= $minConf;
+
+        if (! $isMatch) {
+            throw ValidationException::withMessages([
+                'face' => sprintf(
+                    'Verifikasi Azure Face AI gagal (Kecocokan %.1f%% < %.0f%%). Wajah tidak sesuai dengan pemilik akun %s.',
+                    $confidencePct,
+                    $minConf * 100,
+                    $user->name
+                ),
+            ]);
+        }
+
         $snapshotPath = $saveSnapshot
             ? $this->saveBase64Image(
                 $snapshotBase64,
                 rtrim($snapshotPrefix, '/') . '/' . $user->id . '_' . now()->format('Ymd_His_u')
             )
             : null;
-        if (! $snapshotPath && ! $snapshotBase64) {
-            throw ValidationException::withMessages(['face' => 'Snapshot wajah live wajib disertakan.']);
-        }
 
         return [
             'is_identical' => true,
-            'confidence' => 94.0,
-            'distance' => 0.1,
+            'confidence' => $confidencePct,
+            'distance' => round(max(0.0, 1.0 - $rawConf), 4),
             'snapshot_path' => $snapshotPath,
         ];
     }
@@ -268,28 +299,174 @@ class FaceRecognitionService
         return $fallbackPath;
     }
 
+    private function decodeBase64Bytes(?string $base64): ?string
+    {
+        if (! $base64) {
+            return null;
+        }
+
+        $clean = preg_replace('#^data:image/\w+;base64,#i', '', $base64);
+        $bytes = base64_decode((string) $clean, true);
+
+        return $bytes ?: null;
+    }
+
+    private function toAzureCompatibleBytes(string $bytes): string
+    {
+        // Azure Face API /detect hanya menerima JPEG/PNG/GIF/BMP; konversi WebP di memori ke JPEG bila perlu
+        $isWebp = strlen($bytes) >= 12 && substr($bytes, 0, 4) === 'RIFF' && substr($bytes, 8, 4) === 'WEBP';
+        if (! $isWebp || ! function_exists('imagecreatefromstring') || ! function_exists('imagejpeg')) {
+            return $bytes;
+        }
+
+        $img = @imagecreatefromstring($bytes);
+        if ($img === false) {
+            return $bytes;
+        }
+
+        ob_start();
+        $ok = @imagejpeg($img, null, 90);
+        $jpgBytes = ob_get_clean();
+        unset($img);
+
+        return ($ok && is_string($jpgBytes) && $jpgBytes !== '') ? $jpgBytes : $bytes;
+    }
+
+    private function azureCredentials(): array
+    {
+        $key = trim((string) config('services.azure_face.key', ''), " \t\n\r\0\x0B\"'");
+        $secondaryKey = trim((string) config('services.azure_face.secondary_key', ''), " \t\n\r\0\x0B\"'");
+        $endpoint = rtrim(trim((string) config('services.azure_face.endpoint', ''), " \t\n\r\0\x0B\"'"), '/');
+
+        if (($key === '' && $secondaryKey === '') || $endpoint === '') {
+            throw ValidationException::withMessages([
+                'face' => 'AZURE_FACE_KEY / AZURE_FACE_ENDPOINT belum diisi di .env. Gunakan FACE_DRIVER=browser jika belum memakai Azure Face AI.',
+            ]);
+        }
+
+        return [
+            'primary' => $key !== '' ? $key : $secondaryKey,
+            'secondary' => ($secondaryKey !== '' && $secondaryKey !== $key) ? $secondaryKey : null,
+            'endpoint' => $endpoint,
+        ];
+    }
+
+    private function sendAzureRequest(string $url, $body, bool $isBinary)
+    {
+        $creds = $this->azureCredentials();
+        $sendOnce = function (string $subKey) use ($url, $body, $isBinary) {
+            $req = Http::withHeaders([
+                'Ocp-Apim-Subscription-Key' => $subKey,
+                'Content-Type' => $isBinary ? 'application/octet-stream' : 'application/json',
+            ])->timeout(15);
+
+            return $isBinary
+                ? $req->withBody((string) $body, 'application/octet-stream')->post($url)
+                : $req->post($url, $body);
+        };
+
+        $response = $sendOnce($creds['primary']);
+        if ($response->status() === 401 && $creds['secondary']) {
+            $response = $sendOnce($creds['secondary']);
+        }
+
+        if ($response->status() === 429) {
+            usleep(app()->runningUnitTests() ? 10000 : 750000);
+            $response = $sendOnce($creds['primary']);
+        }
+
+        return $response;
+    }
+
     private function detectAzureFace(string $bytes): array
     {
-        $key = trim((string) env('AZURE_FACE_KEY', ''));
-        $endpoint = rtrim((string) env('AZURE_FACE_ENDPOINT', ''), '/');
-        if ($key === '' || $endpoint === '') {
+        $creds = $this->azureCredentials();
+        $endpoint = $creds['endpoint'];
+        $payloadBytes = $this->toAzureCompatibleBytes($bytes);
+
+        $urlPrimary = "{$endpoint}/face/v1.0/detect?returnFaceId=true&recognitionModel=recognition_04&detectionModel=detection_01&returnFaceAttributes=qualityForRecognition,occlusion,blur,exposure,noise,headPose";
+        $response = $this->sendAzureRequest($urlPrimary, $payloadBytes, true);
+
+        if (! $response->successful() && $response->status() === 400) {
+            $urlFallback1 = "{$endpoint}/face/v1.0/detect?returnFaceId=true&recognitionModel=recognition_04&detectionModel=detection_03&returnFaceAttributes=qualityForRecognition,occlusion,headPose";
+            $response = $this->sendAzureRequest($urlFallback1, $payloadBytes, true);
+            if (! $response->successful() && $response->status() === 400) {
+                $urlFallback2 = "{$endpoint}/face/v1.0/detect?returnFaceId=true&recognitionModel=recognition_04";
+                $response = $this->sendAzureRequest($urlFallback2, $payloadBytes, true);
+            }
+        }
+
+        if (! $response->successful()) {
+            $this->throwAzureError($response, 'detect');
+        }
+
+        $faces = $response->json();
+        if (! is_array($faces) || count($faces) === 0) {
             throw ValidationException::withMessages([
-                'face' => 'AZURE_FACE_KEY / AZURE_FACE_ENDPOINT belum diisi di .env. Gunakan FACE_DRIVER=browser untuk mode gratis.',
+                'face' => 'Tidak ada wajah terdeteksi oleh Azure Face AI. Pastikan pencahayaan cukup dan wajah menghadap lurus ke kamera.',
             ]);
         }
 
-        $response = Http::withHeaders([
-            'Ocp-Apim-Subscription-Key' => $key,
-            'Content-Type' => 'application/octet-stream',
-        ])->withBody($bytes, 'application/octet-stream')
-            ->post("{$endpoint}/face/v1.0/detect?returnFaceId=true");
-
-        if (! $response->successful() || empty($response->json())) {
+        if (count($faces) > 1) {
             throw ValidationException::withMessages([
-                'face' => 'Azure Face API gagal mendeteksi wajah: ' . $response->body(),
+                'face' => 'Terdeteksi ' . count($faces) . ' wajah dalam frame. Pastikan hanya ada tepat 1 wajah di kamera.',
             ]);
         }
 
-        return $response->json()[0];
+        $face = $faces[0];
+        $attrs = $face['faceAttributes'] ?? [];
+        $glasses = strtolower((string) ($attrs['glasses'] ?? ''));
+        if ($glasses === 'sunglasses' || $glasses === 'swimminggoggles') {
+            throw ValidationException::withMessages([
+                'face' => 'Wajah terdeteksi memakai kacamata hitam. Lepas kacamata gelap agar area mata terbaca jelas.',
+            ]);
+        }
+
+        if (! empty($attrs['occlusion']['mouthOccluded']) || ! empty($attrs['occlusion']['eyeOccluded'])) {
+            throw ValidationException::withMessages([
+                'face' => 'Wajah tertutup masker/tangan pada area mata atau mulut. Pastikan wajah terbuka penuh.',
+            ]);
+        }
+
+        $face['quality_score'] = 95.0;
+
+        return $face;
+    }
+
+    private function verifyAzureFaceIds(string $faceId1, string $faceId2): array
+    {
+        $creds = $this->azureCredentials();
+        $response = $this->sendAzureRequest("{$creds['endpoint']}/face/v1.0/verify", [
+            'faceId1' => $faceId1,
+            'faceId2' => $faceId2,
+        ], false);
+
+        if (! $response->successful()) {
+            $this->throwAzureError($response, 'verify');
+        }
+
+        $data = $response->json();
+
+        return [
+            'is_identical' => (bool) ($data['isIdentical'] ?? false),
+            'confidence' => (float) ($data['confidence'] ?? 0.0),
+        ];
+    }
+
+    private function throwAzureError($response, string $operation): never
+    {
+        $status = $response->status();
+        $json = $response->json();
+        $rawMsg = $json['error']['message'] ?? ($response->body() ?: "HTTP {$status}");
+
+        $msg = match ($status) {
+            401 => 'Azure Face API Ditolak (401): AZURE_FACE_KEY atau AZURE_FACE_ENDPOINT tidak valid.',
+            403 => 'Azure Face API Ditolak (403): Kuota habis atau akses Face Recognition belum aktif di Azure Subscription Anda.',
+            404 => 'Azure Face Endpoint tidak ditemukan (404): Periksa kembali AZURE_FACE_ENDPOINT di .env.',
+            429 => 'Azure Face API Rate Limit (429): Terlalu banyak permintaan dalam waktu singkat. Coba lagi beberapa detik.',
+            default => "Azure Face /{$operation} gagal (HTTP {$status}): {$rawMsg}",
+        };
+
+        throw ValidationException::withMessages(['face' => $msg]);
     }
 }

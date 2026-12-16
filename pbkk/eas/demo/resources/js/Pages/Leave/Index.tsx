@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Head, useForm } from '@inertiajs/react';
 import { CalendarDays, CalendarPlus, CheckCircle2, Clock, FileText, Send } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
+import SearchableSelect from '@/Components/SearchableSelect';
 
 interface LeaveType {
     id: number;
@@ -138,17 +139,19 @@ export default function LeaveIndex({
                         <form onSubmit={submit} className="d-flex flex-column gap-3">
                             <div>
                                 <label className="form-label small fw-semibold mb-1">Jenis Cuti / Izin</label>
-                                <select
-                                    className="form-select"
+                                <SearchableSelect
+                                    options={leaveTypes.map((lt) => ({
+                                        value: lt.id,
+                                        label: lt.name,
+                                        sublabel: `Kuota standar ${lt.default_quota} hari`,
+                                        keywords: `${lt.name} ${lt.default_quota}`,
+                                    }))}
                                     value={data.leave_type_id}
-                                    onChange={(e) => setData('leave_type_id', e.target.value)}
-                                >
-                                    {leaveTypes.map((lt) => (
-                                        <option key={lt.id} value={lt.id}>
-                                            {lt.name} (Kuota standar {lt.default_quota} hari)
-                                        </option>
-                                    ))}
-                                </select>
+                                    onChange={(val) => setData('leave_type_id', String(val))}
+                                    placeholder="Pilih jenis cuti / izin..."
+                                    searchPlaceholder="Cari jenis cuti..."
+                                    ariaLabel="Jenis Cuti atau Izin"
+                                />
                             </div>
 
                             <div className="row g-2">

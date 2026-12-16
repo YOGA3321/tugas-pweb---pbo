@@ -993,3 +993,115 @@ h1, h2, h3, h4, h5, h6,
         top: 72px;
     }
 }
+
+/* =====================================================================
+   Global Searchable Select (Combobox + Keyboard Navigation)
+   ===================================================================== */
+.pk-select-root {
+    position: relative;
+    width: 100%;
+}
+
+.pk-select-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    cursor: pointer;
+    background-color: var(--pk-surface);
+    color: var(--pk-text);
+    border: 1px solid var(--pk-border);
+    border-radius: 10px;
+    padding: 0.48rem 0.78rem;
+    font-size: 0.875rem;
+}
+
+.pk-select-trigger-sm {
+    padding: 0.28rem 0.6rem;
+    font-size: 0.82rem;
+    border-radius: 8px;
+}
+
+.pk-select-trigger.is-open {
+    border-color: var(--pk-accent);
+    box-shadow: 0 0 0 3px rgba(var(--pk-accent-rgb), 0.14);
+}
+
+.pk-select-chevron {
+    flex-shrink: 0;
+    color: var(--pk-muted);
+    transition: transform 0.15s ease;
+}
+
+.pk-select-chevron.rotated {
+    transform: rotate(180deg);
+}
+
+.pk-select-popover {
+    background-color: var(--pk-surface);
+    border: 1px solid var(--pk-border-strong);
+    border-radius: 12px;
+    box-shadow: var(--pk-shadow-elevated);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.pk-select-search-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 11px;
+    border-bottom: 1px solid var(--pk-border);
+    background-color: var(--pk-surface-subtle);
+}
+
+.pk-select-search-input {
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--pk-text);
+    font-size: 0.82rem;
+    width: 100%;
+}
+
+.pk-select-list {
+    max-height: 230px;
+    overflow-y: auto;
+    padding: 4px;
+}
+
+.pk-select-option {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--pk-text);
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: background-color 0.1s ease;
+}
+
+.pk-select-option.is-highlighted,
+.pk-select-option:hover {
+    background-color: var(--pk-surface-subtle);
+}
+
+.pk-select-option.is-selected {
+    background-color: var(--pk-accent-soft);
+    color: var(--pk-accent-ink);
+}
+
+.pk-select-hint {
+    padding: 5px 10px;
+    font-size: 0.7rem;
+    color: var(--pk-muted);
+    border-top: 1px solid var(--pk-border);
+    background-color: var(--pk-surface-subtle);
+}

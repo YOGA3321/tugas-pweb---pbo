@@ -400,4 +400,112 @@ class PresensiKuWorkflowTest extends TestCase
 
         $this->assertEquals('completed', $overtime->fresh()->status);
     }
+
+    public function test_azure_face_api_enroll_verify_secondary_key_and_occlusion_guard(): void
+    {
+        Storage::fake('local');
+
+        config([
+            'services.azure_face.driver' => 'azure',
+            'services.azure_face.key' => 'primary-key-bad',
+            'services.azure_face.secondary_key' => 'secondary-key-ok',
+            'services.azure_face.endpoint' => 'https://myface.cognitiveservices.azure.com',
+            'services.azure_face.min_confidence' => 0.60,
+        ]);
+
+        // Generate valid 32x32 PNG snapshot bytes via GD so saveBase64Image -> .webp and toAzureCompatibleBytes -> .jpg both run
+        $img = imagecreatetruecolor(32, 32);
+        ob_start();
+        imagejpeg($img, null, 90);
+        $rawJpeg = (string) ob_get_clean();
+        unset($img);
+        $faceSnapshot = 'data:image/jpeg;base64,' . base64_encode($rawJpeg);
+
+        $hrd = User::where('email', 'hrd@presensiku.test')->firstOrFail();
+        $staff = User::where('email', 'staff@presensiku.test')->firstOrFail();
+
+        $azurePhase = 'enroll';
+        Http::fake(function ($request) use (&$azurePhase) {
+            $url = $request->url();
+            if (str_contains($url, 'nominatim.openstreetmap.org')) {
+                return Http::response(['display_name' => 'Jl. Teknik Kimia, Keputih, Surabaya'], 200);
+            }
+            if (str_contains($url, 'ip-api.com')) {
+                return Http::response(['status' => 'fail'], 200);
+            }
+
+            if (str_contains($url, '/face/v1.0/detect')) {
+                // Verify secondary key retry works on 401 primary key
+                if (($request->header('Ocp-Apim-Subscription-Key')[0] ?? '') === 'primary-key-bad') {
+                    return Http::response(['error' => ['message' => 'Unauthorized']], 401);
+                }
+
+                // Azure /detect binary must NOT be WebP (should be converted to JPEG/PNG)
+                $bodyBytes = $request->body();
+                $this->assertStringStartsNotWith('RIFF', $bodyBytes);
+
+                if ($azurePhase === 'occluded') {
+                    return Http::response([[
+                        'faceId' => 'face-occluded-1',
+                        'faceAttributes' => ['occlusion' => ['mouthOccluded' => true, 'eyeOccluded' => false]],
+                    ]], 200);
+                }
+
+                return Http::response([[
+                    'faceId' => $azurePhase === 'enroll' ? 'enrolled-uuid-1111' : 'live-uuid-2222',
+                    'faceAttributes' => ['occlusion' => ['mouthOccluded' => false, 'eyeOccluded' => false]],
+                ]], 200);
+            }
+
+            if (str_contains($url, '/face/v1.0/verify')) {
+                if ($azurePhase === 'mismatch') {
+                    return Http::response(['isIdentical' => false, 'confidence' => 0.31], 200);
+                }
+
+                return Http::response(['isIdentical' => true, 'confidence' => 0.88], 200);
+            }
+
+            return Http::response([], 404);
+        });
+
+        // 1. HRD mendaftarkan wajah karyawan di mode Azure (tanpa descriptor 128D)
+        $this->actingAs($hrd)->post('/face/enroll', [
+            'target_user_id' => $staff->id,
+            'face_snapshot' => $faceSnapshot,
+        ])->assertSessionHasNoErrors();
+
+        $staff->refresh()->load('faceData');
+        $this->assertEquals('azure', $staff->faceData->driver);
+        $this->assertEquals('enrolled-uuid-1111', $staff->faceData->persisted_face_id);
+        Storage::disk('local')->assertExists($staff->faceData->image_path);
+
+        // 2. Occlusion (masker) ditolak Azure guard
+        $azurePhase = 'occluded';
+        $this->actingAs($staff)->post('/face/verify-test', [
+            'face_snapshot' => $faceSnapshot,
+        ])->assertSessionHasErrors(['face']);
+
+        // 3. Verify mismatch (< AZURE_FACE_MIN_CONFIDENCE / isIdentical: false) ditolak
+        $azurePhase = 'mismatch';
+        $this->actingAs($staff)->post('/face/verify-test', [
+            'face_snapshot' => $faceSnapshot,
+        ])->assertSessionHasErrors(['face']);
+
+        // 4. Verify match berhasil pada Clock-In dengan 1-to-1 /detect + /verify
+        $azurePhase = 'match';
+        $nonce = $this->actingAs($staff)->getJson('/attendance/location-challenge')->json('nonce');
+        $this->actingAs($staff)->post('/attendance/clock-in', [
+            'activity' => 'Menguji presensi biometrik dengan Azure Cognitive Services Face API serta validasi lokasi WFO dan penyimpanan snapshot WebP terkompresi.',
+            'latitude' => -7.2801154,
+            'longitude' => 112.7973300,
+            'accuracy' => 15.0,
+            'sampled_at' => now()->toIso8601String(),
+            'location_nonce' => $nonce,
+            'face_snapshot' => $faceSnapshot,
+        ])->assertSessionHasNoErrors();
+
+        $att = WorkAttendance::where('user_id', $staff->id)->latest('id')->firstOrFail();
+        $this->assertNotNull($att->face_snapshot_path);
+        Storage::disk('local')->assertExists($att->face_snapshot_path);
+    }
 }

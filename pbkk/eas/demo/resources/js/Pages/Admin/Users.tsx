@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { CheckCircle2, Eye, EyeOff, Pencil, RotateCcw, ScanFace, Search, Trash2, UserCheck, UserPlus, Users, X } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
+import SearchableSelect, { type SearchableOption } from '@/Components/SearchableSelect';
 import type { Department, Role, SharedPageProps } from '@/types';
 
 interface UserRow {
@@ -43,6 +44,21 @@ export default function AdminUsers({
     const [deleting, setDeleting] = useState(false);
     const [search, setSearch] = useState('');
     const [faceFilter, setFaceFilter] = useState<'all' | 'enrolled' | 'missing'>('all');
+
+    const roleOptions: SearchableOption[] = useMemo(
+        () => roles.map((r) => ({ value: r.id, label: r.name, keywords: r.slug })),
+        [roles]
+    );
+
+    const departmentOptions: SearchableOption[] = useMemo(
+        () => departments.map((d) => ({ value: d.id, label: d.name })),
+        [departments]
+    );
+
+    const editDepartmentOptions: SearchableOption[] = useMemo(
+        () => [{ value: '', label: '- Umum -', keywords: 'umum tanpa departemen' }, ...departmentOptions],
+        [departmentOptions]
+    );
 
     const form = useForm({
         name: '',
@@ -275,27 +291,27 @@ export default function AdminUsers({
                             <div className="row g-2">
                                 <div className="col-6">
                                     <label className="form-label small fw-semibold mb-1">Role Akses</label>
-                                    <select
-                                        className="form-select form-select-sm"
+                                    <SearchableSelect
+                                        options={roleOptions}
                                         value={form.data.role_id}
-                                        onChange={(e) => form.setData('role_id', Number(e.target.value))}
-                                    >
-                                        {roles.map((r) => (
-                                            <option key={r.id} value={r.id}>{r.name}</option>
-                                        ))}
-                                    </select>
+                                        onChange={(val) => form.setData('role_id', Number(val))}
+                                        size="sm"
+                                        placeholder="Pilih role..."
+                                        searchPlaceholder="Cari role akses..."
+                                        ariaLabel="Role Akses"
+                                    />
                                 </div>
                                 <div className="col-6">
                                     <label className="form-label small fw-semibold mb-1">Departemen</label>
-                                    <select
-                                        className="form-select form-select-sm"
+                                    <SearchableSelect
+                                        options={departmentOptions}
                                         value={form.data.department_id}
-                                        onChange={(e) => form.setData('department_id', Number(e.target.value))}
-                                    >
-                                        {departments.map((d) => (
-                                            <option key={d.id} value={d.id}>{d.name}</option>
-                                        ))}
-                                    </select>
+                                        onChange={(val) => form.setData('department_id', Number(val))}
+                                        size="sm"
+                                        placeholder="Pilih departemen..."
+                                        searchPlaceholder="Cari departemen..."
+                                        ariaLabel="Departemen"
+                                    />
                                 </div>
                             </div>
                             <div>
@@ -416,16 +432,15 @@ export default function AdminUsers({
                                                         </div>
                                                     </td>
                                                     <td>
-                                                        <select
-                                                            className="form-select form-select-sm"
-                                                            style={{ minWidth: 140 }}
+                                                        <SearchableSelect
+                                                            options={roleOptions}
                                                             value={u.role_id}
-                                                            onChange={(e) => updateRole(u, Number(e.target.value), u.status)}
-                                                        >
-                                                            {roles.map((r) => (
-                                                                <option key={r.id} value={r.id}>{r.name}</option>
-                                                            ))}
-                                                        </select>
+                                                            onChange={(val) => updateRole(u, Number(val), u.status)}
+                                                            size="sm"
+                                                            style={{ minWidth: 150 }}
+                                                            searchPlaceholder="Cari role..."
+                                                            ariaLabel={`Ubah role ${u.name}`}
+                                                        />
                                                     </td>
                                                     <td>
                                                         <select
@@ -580,24 +595,25 @@ export default function AdminUsers({
                                 </div>
                                 <div className="col-12 col-sm-4">
                                     <label className="form-label small fw-semibold mb-1">Role</label>
-                                    <select
-                                        className="form-select form-select-sm"
+                                    <SearchableSelect
+                                        options={roleOptions}
                                         value={editForm.data.role_id}
-                                        onChange={(e) => editForm.setData('role_id', Number(e.target.value))}
-                                    >
-                                        {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                                    </select>
+                                        onChange={(val) => editForm.setData('role_id', Number(val))}
+                                        size="sm"
+                                        searchPlaceholder="Cari role..."
+                                        ariaLabel="Edit Role"
+                                    />
                                 </div>
                                 <div className="col-12 col-sm-4">
                                     <label className="form-label small fw-semibold mb-1">Departemen</label>
-                                    <select
-                                        className="form-select form-select-sm"
+                                    <SearchableSelect
+                                        options={editDepartmentOptions}
                                         value={editForm.data.department_id}
-                                        onChange={(e) => editForm.setData('department_id', e.target.value ? Number(e.target.value) : '')}
-                                    >
-                                        <option value="">- Umum -</option>
-                                        {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                                    </select>
+                                        onChange={(val) => editForm.setData('department_id', val ? Number(val) : '')}
+                                        size="sm"
+                                        searchPlaceholder="Cari departemen..."
+                                        ariaLabel="Edit Departemen"
+                                    />
                                 </div>
                                 <div className="col-12 col-sm-4">
                                     <label className="form-label small fw-semibold mb-1">Status</label>

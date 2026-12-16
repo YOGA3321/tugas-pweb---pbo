@@ -3,6 +3,7 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { CheckCircle2, Cpu, ScanFace, ShieldAlert, ShieldCheck, UserCheck, Users } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import FaceScannerWidget from '@/Components/FaceScannerWidget';
+import SearchableSelect, { type SearchableOption } from '@/Components/SearchableSelect';
 import type { CapturedFaceResult } from '@/lib/faceApi';
 import type { SharedPageProps } from '@/types';
 
@@ -48,6 +49,21 @@ export default function FaceIndex({
     const selectedTarget = useMemo(
         () => manageableUsers.find((u) => u.id === targetUserId) || null,
         [manageableUsers, targetUserId]
+    );
+
+    const userOptions: SearchableOption[] = useMemo(
+        () =>
+            manageableUsers.map((u) => ({
+                value: u.id,
+                label: u.name,
+                sublabel: [u.employee_code || u.email, u.role_name, u.department_name]
+                    .filter(Boolean)
+                    .join(' · '),
+                keywords: `${u.name} ${u.employee_code || ''} ${u.email} ${u.role_name || ''} ${u.department_name || ''} ${u.face_data?.status === 'scanned' ? 'terdaftar' : 'belum'}`,
+                badge: u.face_data?.status === 'scanned' ? 'Terdaftar' : 'Belum',
+                badgeTone: u.face_data?.status === 'scanned' ? 'success' : 'warning',
+            })),
+        [manageableUsers]
     );
 
     const enrolledCount = useMemo(
@@ -188,18 +204,15 @@ export default function FaceIndex({
                                 <label className="form-label small fw-semibold d-flex align-items-center gap-1">
                                     <Users size={14} /> Pilih Karyawan / Pengguna Target
                                 </label>
-                                <select
-                                    className="form-select"
+                                <SearchableSelect
+                                    options={userOptions}
                                     value={targetUserId}
-                                    onChange={(e) => setTargetUserId(Number(e.target.value))}
-                                >
-                                    {manageableUsers.map((u) => (
-                                        <option key={u.id} value={u.id}>
-                                            {u.name} {u.employee_code ? `(${u.employee_code})` : ''} —{' '}
-                                            {u.face_data?.status === 'scanned' ? 'Sudah Terdaftar' : 'Belum Terdaftar'}
-                                        </option>
-                                    ))}
-                                </select>
+                                    onChange={(val) => setTargetUserId(Number(val))}
+                                    placeholder="Pilih karyawan target..."
+                                    searchPlaceholder="Cari nama, NRP/NIP, departemen, atau status..."
+                                    emptyText="Pengguna tidak ditemukan."
+                                    ariaLabel="Pilih Karyawan Target"
+                                />
                                 {selectedTarget && (
                                     <div className="mt-2 d-flex flex-wrap gap-1">
                                         <span className="pk-badge-soft pk-badge-neutral">{selectedTarget.role_name}</span>

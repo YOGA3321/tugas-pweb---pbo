@@ -21,7 +21,7 @@ class HandleInertiaRequests extends Middleware
 
         return array_merge(parent::share($request), [
             'appName' => config('app.name', 'PresensiKu'),
-            'faceDriver' => env('FACE_DRIVER', 'browser'),
+            'faceDriver' => config('services.azure_face.driver', 'browser') === 'azure' ? 'azure' : 'browser',
             'auth' => [
                 'user' => $user ? [
                     'id' => $user->id,

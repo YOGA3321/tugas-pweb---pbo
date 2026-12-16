@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePage } from '@inertiajs/react';
 import { Camera, CheckCircle2, RefreshCw, ScanFace, ShieldCheck, Sparkles, VideoOff } from 'lucide-react';
 import { captureFaceFromVideo, ensureFaceModelsLoaded, type CapturedFaceResult } from '@/lib/faceApi';
+import type { SharedPageProps } from '@/types';
 
 interface Props {
     title?: string;
@@ -13,6 +15,8 @@ export default function FaceScannerWidget({
     onCaptured,
     embedded = false,
 }: Props) {
+    const { faceDriver } = usePage<SharedPageProps>().props;
+    const isAzureDriver = faceDriver === 'azure';
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const streamRef = useRef<MediaStream | null>(null);
 
@@ -35,7 +39,9 @@ export default function FaceScannerWidget({
         setLoadingModel(true);
 
         try {
-            await ensureFaceModelsLoaded();
+            if (!isAzureDriver) {
+                await ensureFaceModelsLoaded();
+            }
             const stream = await navigator.mediaDevices.getUserMedia({
                 video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
                 audio: false,
@@ -55,7 +61,7 @@ export default function FaceScannerWidget({
         } finally {
             setLoadingModel(false);
         }
-    }, []);
+    }, [isAzureDriver]);
 
     useEffect(() => {
         return () => stopCamera();
@@ -67,7 +73,23 @@ export default function FaceScannerWidget({
         setErrorMsg(null);
 
         try {
-            const result = await captureFaceFromVideo(videoRef.current);
+            let result: CapturedFaceResult;
+            if (isAzureDriver) {
+                const canvas = document.createElement('canvas');
+                canvas.width = videoRef.current.videoWidth || 640;
+                canvas.height = videoRef.current.videoHeight || 480;
+                const ctx = canvas.getContext('2d');
+                if (ctx) {
+                    ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+                }
+                result = {
+                    descriptor: [],
+                    snapshotBase64: canvas.toDataURL('image/jpeg', 0.9),
+                    qualityScore: 95,
+                };
+            } else {
+                result = await captureFaceFromVideo(videoRef.current);
+            }
             setCaptured(result);
             onCaptured(result);
             stopCamera();
@@ -96,7 +118,9 @@ export default function FaceScannerWidget({
                             <div>
                                 <h2 className="h6 fw-bold mb-0">{title}</h2>
                                 <div style={{ fontSize: '0.78rem', color: 'var(--pk-muted)' }}>
-                                    Ekstraksi vektor biometrik 128D secara lokal di perangkat Anda
+                                    {isAzureDriver
+                                        ? 'Verifikasi biometrik presisi via Azure Cognitive Services Face AI'
+                                        : 'Ekstraksi vektor biometrik 128D secara lokal di perangkat Anda'}
                                 </div>
                             </div>
                         </div>
@@ -133,7 +157,8 @@ export default function FaceScannerWidget({
                             style={{ background: 'linear-gradient(transparent, rgba(9, 11, 16, 0.85))', color: '#fff', fontSize: '0.78rem' }}
                         >
                             <span className="d-inline-flex align-items-center gap-1 fw-semibold">
-                                <ShieldCheck size={15} style={{ color: '#4ade80' }} /> Vektor 128D Siap Diverifikasi
+                                <ShieldCheck size={15} style={{ color: '#4ade80' }} />{' '}
+                                {isAzureDriver ? 'Foto Siap Diverifikasi Azure AI' : 'Vektor 128D Siap Diverifikasi'}
                             </span>
                             <span className="tabular-nums opacity-75">Skor {captured.qualityScore}%</span>
                         </div>

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import { Building2, Check, CheckCircle2, Clock, PlusCircle, Search, Timer, X } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
+import SearchableSelect, { type SearchableOption } from '@/Components/SearchableSelect';
 import type { OvertimeRequest } from '@/types';
 
 interface EmployeeOption {
@@ -41,6 +42,19 @@ export default function OvertimeManage({
     const [notes, setNotes] = useState<Record<number, string>>({});
     const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'approved' | 'completed' | 'missed_checkout'>('all');
     const [search, setSearch] = useState('');
+
+    const employeeOptions: SearchableOption[] = useMemo(
+        () =>
+            employees.map((emp) => ({
+                value: emp.id,
+                label: emp.name,
+                sublabel: [emp.employee_code || emp.email, emp.role?.name, emp.department?.name]
+                    .filter(Boolean)
+                    .join(' · '),
+                keywords: `${emp.name} ${emp.employee_code || ''} ${emp.email} ${emp.role?.name || ''} ${emp.department?.name || ''}`,
+            })),
+        [employees]
+    );
 
     const assignForm = useForm({
         user_id: employees[0]?.id || '',
@@ -160,17 +174,17 @@ export default function OvertimeManage({
                         <form onSubmit={submitAssign} className="d-flex flex-column gap-3">
                             <div>
                                 <label className="form-label small fw-semibold mb-1">Pilih Karyawan</label>
-                                <select
-                                    className={`form-select form-select-sm ${assignForm.errors.user_id ? 'is-invalid' : ''}`}
+                                <SearchableSelect
+                                    options={employeeOptions}
                                     value={assignForm.data.user_id}
-                                    onChange={(e) => assignForm.setData('user_id', Number(e.target.value))}
-                                >
-                                    {employees.map((emp) => (
-                                        <option key={emp.id} value={emp.id}>
-                                            {emp.name} ({emp.employee_code || emp.email}) — {emp.role?.name}
-                                        </option>
-                                    ))}
-                                </select>
+                                    onChange={(val) => assignForm.setData('user_id', Number(val))}
+                                    size="sm"
+                                    placeholder="Pilih karyawan..."
+                                    searchPlaceholder="Cari nama, NRP/NIP, email, atau role..."
+                                    emptyText="Karyawan tidak ditemukan."
+                                    className={assignForm.errors.user_id ? 'border-danger' : ''}
+                                    ariaLabel="Pilih Karyawan"
+                                />
                                 {assignForm.errors.user_id && <div className="invalid-feedback">{assignForm.errors.user_id}</div>}
                             </div>
 
