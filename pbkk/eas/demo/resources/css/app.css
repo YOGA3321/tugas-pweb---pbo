@@ -572,6 +572,23 @@ h1, h2, h3, h4, h5, h6,
     border-radius: 10px;
 }
 
+/* Preserve seamless Bootstrap input-group corner merging */
+.input-group > .form-control:not(:first-child),
+.input-group > .form-select:not(:first-child),
+.input-group > .input-group-text:not(:first-child),
+.input-group > .btn:not(:first-child) {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+
+.input-group > .form-control:not(:last-child),
+.input-group > .form-select:not(:last-child),
+.input-group > .input-group-text:not(:last-child),
+.input-group > .btn:not(:last-child) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
 .pk-badge-soft {
     display: inline-flex;
     align-items: center;
@@ -840,39 +857,317 @@ h1, h2, h3, h4, h5, h6,
 }
 
 /* =====================================================================
-   Split-Screen Enterprise Login
+   Split-Screen Architectural Enterprise Login (Adaptive Light & Dark)
    ===================================================================== */
 .pk-login-shell {
     min-height: 100vh;
-    display: flex;
-    background-color: var(--pk-bg);
+    min-height: 100dvh;
+    display: grid;
+    grid-template-columns: 1.06fr 0.94fr;
+    background-color: var(--pk-surface);
 }
 
-.pk-login-showcase {
+.pk-login-editorial {
     position: relative;
-    overflow: hidden;
-    background: radial-gradient(circle at 18% 18%, rgba(var(--pk-accent-rgb), 0.35), transparent 52%),
-                radial-gradient(circle at 85% 85%, rgba(16, 185, 129, 0.22), transparent 48%),
-                #0b0f19;
-    color: #f8fafc;
-}
-
-.pk-login-showcase::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(28px, 3.6vw, 52px);
+    background-color: #f1f5f9;
+    background-image: radial-gradient(rgba(15, 23, 42, 0.085) 1px, transparent 1px);
     background-size: 24px 24px;
-    pointer-events: none;
-    opacity: 0.45;
+    border-right: 1px solid var(--pk-border-strong);
+    color: var(--pk-text);
 }
 
-.pk-login-feature {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(8px);
-    border-radius: 12px;
-    padding: 14px 16px;
+[data-bs-theme="dark"] .pk-login-editorial {
+    background-color: #0d111a;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+}
+
+.pk-login-editorial-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.pk-login-coord {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--pk-muted);
+    padding: 5px 10px;
+    border-radius: 6px;
+    background-color: var(--pk-surface);
+    border: 1px solid var(--pk-border);
+}
+
+.pk-login-editorial-body {
+    max-width: 510px;
+}
+
+.pk-login-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--pk-muted);
+    margin-bottom: 16px;
+}
+
+.pk-login-eyebrow-rule {
+    width: 24px;
+    height: 2px;
+    background-color: var(--pk-accent);
+    display: inline-block;
+}
+
+.pk-login-hero-title {
+    font-size: clamp(1.95rem, 2.75vw, 2.6rem);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.04em;
+    color: var(--pk-text);
+    text-wrap: balance;
+    margin-bottom: 14px;
+}
+
+.pk-login-hero-accent {
+    color: var(--pk-accent-ink);
+}
+
+.pk-login-hero-desc {
+    color: var(--pk-text-secondary);
+    font-size: 0.94rem;
+    line-height: 1.6;
+    max-width: 44ch;
+    margin-bottom: 26px;
+}
+
+.pk-login-clock-strip {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 0;
+    border-top: 1px solid var(--pk-border-strong);
+    border-bottom: 1px solid var(--pk-border-strong);
+    margin-bottom: 22px;
+}
+
+.pk-login-micro-label {
+    font-size: 0.69rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--pk-muted);
+}
+
+.pk-login-clock-date {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--pk-text-secondary);
+    margin-top: 2px;
+}
+
+.pk-login-clock-value {
+    font-size: 1.48rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--pk-text);
+    white-space: nowrap;
+}
+
+.pk-login-clock-tz {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--pk-accent-ink);
+    letter-spacing: 0.06em;
+}
+
+.pk-login-protocol-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.pk-login-protocol-item {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    gap: 12px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--pk-border);
+}
+
+.pk-login-protocol-item:last-child {
+    border-bottom: 0;
+}
+
+.pk-login-protocol-idx {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--pk-accent-ink);
+    padding-top: 2px;
+}
+
+.pk-login-protocol-title {
+    font-size: 0.87rem;
+    font-weight: 600;
+    color: var(--pk-text);
+    line-height: 1.3;
+}
+
+.pk-login-protocol-detail {
+    font-size: 0.79rem;
+    color: var(--pk-muted);
+    line-height: 1.48;
+    margin-top: 2px;
+}
+
+.pk-login-editorial-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--pk-muted);
+    padding-top: 14px;
+    border-top: 1px solid var(--pk-border);
+}
+
+.pk-login-form-pane {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(22px, 3vw, 44px);
+    background-color: var(--pk-surface);
+}
+
+[data-bs-theme="dark"] .pk-login-form-pane {
+    background-color: #0b0e16;
+}
+
+.pk-auth-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 46px;
+    padding: 0 14px;
+    border-radius: 10px;
+    background-color: var(--pk-bg);
+    border: 1.5px solid var(--pk-border-strong);
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.pk-auth-field:hover {
+    border-color: rgba(var(--pk-accent-rgb), 0.45);
+}
+
+.pk-auth-field:focus-within {
+    background-color: var(--pk-surface);
+    border-color: var(--pk-accent);
+    box-shadow: 0 0 0 3px rgba(var(--pk-accent-rgb), 0.14);
+}
+
+.pk-auth-field.is-invalid {
+    border-color: var(--pk-danger);
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+.pk-auth-field-icon {
+    color: var(--pk-muted);
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    transition: color 0.16s ease;
+}
+
+.pk-auth-field:focus-within .pk-auth-field-icon {
+    color: var(--pk-accent);
+}
+
+.pk-auth-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--pk-text);
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.pk-auth-input::placeholder {
+    color: var(--pk-muted);
+    font-weight: 400;
+    opacity: 0.72;
+}
+
+.pk-auth-eye-btn {
+    border: 0;
+    background: transparent;
+    color: var(--pk-muted);
+    padding: 6px;
+    margin-right: -4px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.pk-auth-eye-btn:hover {
+    color: var(--pk-text);
+    background-color: var(--pk-surface-subtle);
+}
+
+.pk-login-submit {
+    height: 46px;
+    border-radius: 10px;
+    font-size: 0.91rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    background-color: var(--pk-accent);
+    border: 1px solid var(--pk-accent);
+    color: var(--pk-accent-contrast);
+    transition: transform 0.14s ease, filter 0.15s ease, box-shadow 0.18s ease;
+}
+
+.pk-login-submit:hover:not(:disabled) {
+    filter: brightness(0.94);
+    box-shadow: 0 6px 16px -4px rgba(var(--pk-accent-rgb), 0.35);
+    color: var(--pk-accent-contrast);
+}
+
+.pk-login-submit:active:not(:disabled) {
+    transform: translateY(1px) scale(0.99);
+}
+
+.pk-login-submit:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.pk-login-submit svg {
+    transition: transform 0.16s ease;
+}
+
+.pk-login-submit:hover:not(:disabled) svg {
+    transform: translateX(3px);
+}
+
+@media (max-width: 991.98px) {
+    .pk-login-shell {
+        grid-template-columns: 1fr;
+    }
+    .pk-login-editorial {
+        display: none;
+    }
 }
 
 /* =====================================================================
