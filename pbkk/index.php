@@ -168,10 +168,10 @@
             </a>
 
             <a href="eas/" class="tugas-card">
-                <span class="badge-status" style="background: rgba(16, 185, 129, 0.15); color: #059669;">Tersedia</span>
+                <span class="badge-status" style="background: rgba(16, 185, 129, 0.15); color: #059669;">Tersedia &bull; Berkelompok</span>
                 <div class="card-icon">🎯</div>
                 <h2>Evaluasi Akhir Semester (EAS): PresensiKu</h2>
-                <p>Sistem presensi kerja multi-user HRD berbasis Laravel 13, TypeScript, Bootstrap 5, Face Recognition 128D, &amp; OpenStreetMap Anti-Fake GPS.</p>
+                <p>Proyek kelompok (Ageng Prayogo &amp; Farrel Prastita Ramadhan): Sistem presensi multi-user HRD berbasis Laravel 13, React TypeScript, Bootstrap 5, Face AI (Browser 128D &amp; Azure), OpenStreetMap Anti-Fake GPS, &amp; Lembur WFO.</p>
             </a>
         </main>
 

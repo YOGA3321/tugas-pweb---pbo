@@ -2,8 +2,37 @@ import * as faceapi from '@vladmandic/face-api';
 
 let modelsLoaded = false;
 
+async function initFaceTensorflow(): Promise<void> {
+    const tf = (faceapi as unknown as {
+        tf?: {
+            setBackend?: (backend: string) => Promise<boolean>;
+            ready?: () => Promise<void>;
+            getBackend?: () => string;
+        };
+    }).tf;
+    if (!tf) return;
+
+    for (const backend of ['webgl', 'cpu']) {
+        try {
+            if (tf.getBackend?.() === backend) break;
+            if (tf.setBackend) {
+                const ok = await tf.setBackend(backend);
+                if (ok) break;
+            }
+        } catch {
+            // Lanjut ke backend berikutnya jika gagal (mis. tanpa GPU WebGL)
+        }
+    }
+
+    if (tf.ready) {
+        await tf.ready();
+    }
+}
+
 export async function ensureFaceModelsLoaded(): Promise<void> {
     if (modelsLoaded) return;
+
+    await initFaceTensorflow();
 
     const modelUrl = '/models/face-api';
     await Promise.all([

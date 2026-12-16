@@ -45,11 +45,6 @@ export default function FaceScannerWidget({
         setLoadingModel(true);
 
         try {
-            if (!isAzureDriver) {
-                await ensureFaceModelsLoaded();
-            }
-            if (!mountedRef.current) return;
-
             const stream = await navigator.mediaDevices.getUserMedia({
                 video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
                 audio: false,
@@ -65,6 +60,18 @@ export default function FaceScannerWidget({
             }
             if (mountedRef.current) {
                 setCameraActive(true);
+            }
+
+            if (!isAzureDriver) {
+                void ensureFaceModelsLoaded().catch((modelErr: unknown) => {
+                    if (mountedRef.current) {
+                        setErrorMsg(
+                            modelErr instanceof Error
+                                ? `Model biometrik 128D gagal dimuat (${modelErr.message}).`
+                                : 'Model biometrik 128D gagal dimuat.'
+                        );
+                    }
+                });
             }
         } catch (err: unknown) {
             if (mountedRef.current) {

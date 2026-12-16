@@ -1364,11 +1364,13 @@ h1, h2, h3, h4, h5, h6,
 .pk-select-list {
     max-height: 230px;
     overflow-y: auto;
+    overflow-x: hidden;
     padding: 4px;
 }
 
 .pk-select-option {
     width: 100%;
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: space-between;
