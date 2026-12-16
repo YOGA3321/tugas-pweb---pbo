@@ -45,8 +45,17 @@ export default function FaceIndex({
     const { auth, errors } = usePage<SharedPageProps>().props;
     const [capture, setCapture] = useState<CapturedFaceResult | null>(null);
     const [targetUserId, setTargetUserId] = useState<number>(initialTargetUserId || auth.user?.id || 0);
+    const [scannerResetKey, setScannerResetKey] = useState(0);
     const [saving, setSaving] = useState(false);
     const [zoomedPhotoUrl, setZoomedPhotoUrl] = useState<string | null>(null);
+
+    const handleSelectTargetUser = (nextId: number) => {
+        if (nextId !== targetUserId) {
+            setTargetUserId(nextId);
+            setCapture(null);
+            setScannerResetKey((k) => k + 1);
+        }
+    };
 
     const selectedTarget = useMemo(
         () => manageableUsers.find((u) => u.id === targetUserId) || null,
@@ -91,6 +100,10 @@ export default function FaceIndex({
                 quality_score: capture.qualityScore,
             },
             {
+                onSuccess: () => {
+                    setCapture(null);
+                    setScannerResetKey((k) => k + 1);
+                },
                 onFinish: () => setSaving(false),
             }
         );
@@ -184,7 +197,7 @@ export default function FaceIndex({
 
             <div className="row g-4">
                 <div className="col-12 col-lg-7">
-                    <FaceScannerWidget title={scannerTitle} onCaptured={setCapture} />
+                    <FaceScannerWidget key={scannerResetKey} title={scannerTitle} onCaptured={setCapture} />
                 </div>
 
                 <div className="col-12 col-lg-5 d-flex flex-column gap-4">
@@ -211,7 +224,7 @@ export default function FaceIndex({
                                 <SearchableSelect
                                     options={userOptions}
                                     value={targetUserId}
-                                    onChange={(val) => setTargetUserId(Number(val))}
+                                    onChange={(val) => handleSelectTargetUser(Number(val))}
                                     placeholder="Pilih karyawan target..."
                                     searchPlaceholder="Cari nama, NRP/NIP, departemen, atau status..."
                                     emptyText="Pengguna tidak ditemukan."

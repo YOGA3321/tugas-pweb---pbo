@@ -31,6 +31,9 @@ export default function FaceScannerWidget({
     const [captured, setCaptured] = useState<CapturedFaceResult | null>(null);
 
     const stopCamera = useCallback(() => {
+        if (videoRef.current) {
+            videoRef.current.srcObject = null;
+        }
         if (streamRef.current) {
             streamRef.current.getTracks().forEach((t) => t.stop());
             streamRef.current = null;
@@ -54,10 +57,6 @@ export default function FaceScannerWidget({
                 return;
             }
             streamRef.current = stream;
-            if (videoRef.current) {
-                videoRef.current.srcObject = stream;
-                await videoRef.current.play();
-            }
             if (mountedRef.current) {
                 setCameraActive(true);
             }
@@ -88,6 +87,18 @@ export default function FaceScannerWidget({
             }
         }
     }, [isAzureDriver]);
+
+    // Pasang stream kamera ke elemen <video> setelah DOM commit agar tidak pernah layar hitam saat Retake
+    useEffect(() => {
+        if (!cameraActive || captured || !streamRef.current || !videoRef.current) return;
+        const videoEl = videoRef.current;
+        if (videoEl.srcObject !== streamRef.current) {
+            videoEl.srcObject = streamRef.current;
+        }
+        void videoEl.play().catch(() => {
+            // Abaikan AbortError sementara jika elemen baru di-mount ulang
+        });
+    }, [cameraActive, captured]);
 
     useEffect(() => {
         mountedRef.current = true;

@@ -18,22 +18,32 @@ class LocationSecurityService
 {
     public function issueChallenge(int $userId): array
     {
+        $ttl = max(60, (int) config('attendance.gps_nonce_ttl_seconds', 300));
         $nonce = Str::random(32);
         Cache::put("loc_nonce:{$userId}:{$nonce}", [
             'issued_at' => now()->timestamp,
             'ip' => request()->ip(),
-        ], 120);
+        ], $ttl);
 
         return [
             'nonce' => $nonce,
-            'expires_in' => 120,
+            'expires_in' => $ttl,
         ];
+    }
+
+    public function consumeChallenge(int $userId, string $nonce): void
+    {
+        if ($nonce === '') {
+            return;
+        }
+
+        Cache::forget("loc_nonce:{$userId}:{$nonce}");
     }
 
     /**
      * Validasi koordinat wajib, 3x sampling, nonce, Haversine WFO/WFA, velocity check, & reverse geocode OSM.
      */
-    public function validateAndAnalyze(User $user, array $input): array
+    public function validateAndAnalyze(User $user, array $input, bool $consumeNonce = true): array
     {
         $lat = isset($input['latitude']) ? (float) $input['latitude'] : null;
         $lng = isset($input['longitude']) ? (float) $input['longitude'] : null;
@@ -54,16 +64,23 @@ class LocationSecurityService
             ]);
         }
 
-        $maxAccuracy = (float) env('GPS_MAX_ACCURACY_METERS', 1500);
+        $maxAccuracy = (float) config('attendance.gps_max_accuracy_meters', 5000);
         if ($accuracy <= 0 || $accuracy > $maxAccuracy) {
             throw ValidationException::withMessages([
-                'location' => "Akurasi GPS tidak memenuhi syarat ({$accuracy}m, maksimal {$maxAccuracy}m). Silakan Ambil Ulang Lokasi di tempat terbuka.",
+                'location' => sprintf(
+                    'Akurasi GPS belum memenuhi syarat (±%.0fm, maksimal %.0fm). Silakan klik "Ambil Ulang Lokasi" di dekat jendela/area terbuka atau gunakan perangkat dengan GPS aktif.',
+                    $accuracy,
+                    $maxAccuracy
+                ),
             ]);
         }
 
         // Validasi Nonce Challenge (anti replay / cURL spoofing)
+        // Gunakan Cache::get jika consumeNonce=false agar gagal verifikasi wajah/WFO tidak membakar nonce
         $cacheKey = "loc_nonce:{$user->id}:{$nonce}";
-        $challenge = $nonce !== '' ? Cache::pull($cacheKey) : null;
+        $challenge = $nonce !== ''
+            ? ($consumeNonce ? Cache::pull($cacheKey) : Cache::get($cacheKey))
+            : null;
         if (! $challenge) {
             throw ValidationException::withMessages([
                 'location' => 'Token lokasi kedaluwarsa atau tidak valid. Klik "Ambil Ulang Lokasi" sebelum mengirim presensi.',
@@ -71,13 +88,13 @@ class LocationSecurityService
         }
 
         // Validasi kesegaran timestamp sampel
-        $maxAge = (int) env('GPS_MAX_SAMPLE_AGE_SECONDS', 60);
+        $maxAge = max(30, (int) config('attendance.gps_max_sample_age_seconds', 180));
         if ($sampledAtRaw) {
             try {
                 $sampledAt = Carbon::parse($sampledAtRaw);
                 if (abs(now()->diffInSeconds($sampledAt)) > $maxAge) {
                     throw ValidationException::withMessages([
-                        'location' => 'Sampel lokasi sudah terlalu lama (> 60 detik). Klik "Ambil Ulang Lokasi".',
+                        'location' => "Sampel lokasi sudah terlalu lama (> {$maxAge} detik). Klik \"Ambil Ulang Lokasi\".",
                     ]);
                 }
             } catch (ValidationException $e) {
@@ -117,7 +134,7 @@ class LocationSecurityService
                 $distKm = $this->haversineMeters((float) $prevLat, (float) $prevLng, $lat, $lng) / 1000.0;
                 $hoursElapsed = max(0.016, abs(now()->diffInSeconds($prevTime)) / 3600.0);
                 $speedKmh = $distKm / $hoursElapsed;
-                $maxSpeed = (float) env('GPS_MAX_TRAVEL_SPEED_KMH', 250);
+                $maxSpeed = (float) config('attendance.gps_max_travel_speed_kmh', 250);
 
                 if ($distKm > 30 && $speedKmh > $maxSpeed) {
                     throw ValidationException::withMessages([
@@ -144,7 +161,7 @@ class LocationSecurityService
             }
         }
 
-        $radiusLimit = $nearestOffice?->radius_meters ?? (int) env('ATTENDANCE_OFFICE_RADIUS_METERS', 150);
+        $radiusLimit = $nearestOffice?->radius_meters ?? (int) config('attendance.office_radius_meters', 250);
         $ip = (string) request()->ip();
         $ipMatch = $nearestOffice?->allowed_ip_prefix && str_starts_with($ip, $nearestOffice->allowed_ip_prefix);
         $withinRadius = $minDistance !== null && $minDistance <= $radiusLimit;
@@ -164,7 +181,7 @@ class LocationSecurityService
         }
 
         $isSuspicious = count($suspicionReasons) > 0;
-        if ($isSuspicious && filter_var(env('GPS_STRICT_BLOCK_ANOMALY', false), FILTER_VALIDATE_BOOLEAN)) {
+        if ($isSuspicious && (bool) config('attendance.gps_strict_block_anomaly', false)) {
             throw ValidationException::withMessages([
                 'location' => 'Presensi diblokir oleh kebijakan Strict GPS: ' . implode(' ', $suspicionReasons),
             ]);
@@ -209,7 +226,7 @@ class LocationSecurityService
             try {
                 $response = Http::timeout(2)
                     ->withHeaders([
-                        'User-Agent' => env('NOMINATIM_USER_AGENT', 'PresensiKu/1.0 (https://presensi.lopyta.com)'),
+                        'User-Agent' => (string) config('attendance.nominatim_user_agent', 'PresensiKu/1.0 (https://presensiku.lopyta.com)'),
                         'Accept-Language' => 'id',
                     ])
                     ->get('https://nominatim.openstreetmap.org/reverse', [

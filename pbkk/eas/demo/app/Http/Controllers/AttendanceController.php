@@ -35,7 +35,23 @@ class AttendanceController extends Controller
             $todayAttendance->refresh();
         }
 
-        $todayOvertime = OvertimeRequest::with(['reviewer:id,name', 'officeLocation:id,name'])
+        $activeOngoingOvertime = OvertimeRequest::with(['reviewer:id,name', 'officeLocation:id,name'])
+            ->where('user_id', $user->id)
+            ->where('status', 'approved')
+            ->whereNotNull('clock_in_at')
+            ->whereNull('clock_out_at')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($activeOngoingOvertime && $activeOngoingOvertime->hasMissedClockOut()) {
+            $activeOngoingOvertime->update([
+                'status' => 'missed_checkout',
+                'overtime_minutes' => 0,
+            ]);
+            $activeOngoingOvertime = null;
+        }
+
+        $todayOvertime = $activeOngoingOvertime ?: OvertimeRequest::with(['reviewer:id,name', 'officeLocation:id,name'])
             ->where('user_id', $user->id)
             ->whereDate('overtime_date', $today->toDateString())
             ->whereIn('status', ['pending', 'approved', 'completed', 'missed_checkout'])
@@ -51,11 +67,22 @@ class AttendanceController extends Controller
         }
 
         $schedule = WorkSchedule::where('is_active', true)->first() ?? WorkSchedule::first();
-        $isWorkDay = $schedule ? $schedule->isWorkDay($today, $tz) : true;
+        $enforceWorkDays = (bool) config('attendance.enforce_work_days', true);
+        $scheduleIsWorkDay = $schedule ? $schedule->isWorkDay($today, $tz) : true;
+        $isWorkDay = $enforceWorkDays ? $scheduleIsWorkDay : true;
 
         $holiday = NationalHoliday::whereDate('date', $today->toDateString())
             ->where('is_holiday', true)
             ->first();
+
+        $nonWorkDayReason = null;
+        if ($holiday) {
+            $nonWorkDayReason = $holiday->name;
+        } elseif (! $isWorkDay) {
+            $dayName = $today->copy()->locale('id')->translatedFormat('l');
+            $shiftLabel = $schedule?->name ?? 'Reguler';
+            $nonWorkDayReason = "Hari {$dayName} di luar jadwal hari kerja aktif ({$shiftLabel}).";
+        }
 
         $activeLeave = $user->leaveRequests()
             ->with('leaveType')
@@ -77,6 +104,11 @@ class AttendanceController extends Controller
             'officeLocations' => OfficeLocation::where('is_active', true)->get(),
             'isWorkDay' => $isWorkDay && ! $holiday,
             'holidayName' => $holiday?->name,
+            'nonWorkDayReason' => $nonWorkDayReason,
+            'gpsConfig' => [
+                'maxAccuracyMeters' => (float) config('attendance.gps_max_accuracy_meters', 5000),
+                'maxSampleAgeSeconds' => (int) config('attendance.gps_max_sample_age_seconds', 180),
+            ],
             'activeLeave' => $activeLeave,
             'history' => $history,
             'clientIp' => $request->ip(),
@@ -100,22 +132,26 @@ class AttendanceController extends Controller
         $todayStr = $nowLocal->toDateString();
 
         $cleanPlan = $this->cleanText((string) $request->input('activity'));
-        $request->merge(['cleaned_plan' => $cleanPlan]);
 
         $request->validate([
             'activity' => ['required', 'string'],
-            'cleaned_plan' => ['required', 'string', 'min:100'],
             'latitude' => ['required', 'numeric'],
             'longitude' => ['required', 'numeric'],
             'accuracy' => ['required', 'numeric'],
             'location_nonce' => ['required', 'string'],
         ], [
-            'cleaned_plan.min' => 'Rencana aktivitas kerja minimal 100 karakter bersih agar pekerjaan terdata jelas.',
+            'activity.required' => 'Rencana aktivitas kerja wajib diisi.',
             'latitude.required' => 'Izin akses lokasi GPS wajib aktif untuk melakukan Clock-In.',
         ]);
 
-        if (preg_match('/(.)\1{2,}/u', $cleanPlan)) {
-            return back()->withErrors(['activity' => 'Jangan mengulang karakter sama 3 kali berturut-turut pada rencana kerja.']);
+        if (mb_strlen($cleanPlan) < 100) {
+            return back()->withErrors([
+                'activity' => 'Rencana aktivitas kerja minimal 100 karakter bersih agar pekerjaan terdata jelas.',
+            ]);
+        }
+
+        if (preg_match('/([\p{L}])\1{3,}/u', $cleanPlan)) {
+            return back()->withErrors(['activity' => 'Jangan mengulang huruf yang sama 4 kali berturut-turut pada rencana kerja.']);
         }
 
         if (WorkAttendance::where('user_id', $user->id)->whereDate('date', $todayStr)->exists()) {
@@ -136,7 +172,15 @@ class AttendanceController extends Controller
         }
 
         $schedule = WorkSchedule::where('is_active', true)->first();
-        if ($schedule && filter_var(env('ATTENDANCE_ENFORCE_TIME_WINDOW', false), FILTER_VALIDATE_BOOLEAN)) {
+        if ($schedule && (bool) config('attendance.enforce_work_days', true) && ! $schedule->isWorkDay($nowLocal, $tz)) {
+            $dayName = $nowLocal->copy()->locale('id')->translatedFormat('l');
+
+            return back()->withErrors([
+                'general' => "Hari {$dayName} di luar jadwal hari kerja aktif ({$schedule->name}). Presensi reguler ditutup.",
+            ]);
+        }
+
+        if ($schedule && (bool) config('attendance.enforce_time_window', false)) {
             $startBoundary = Carbon::parse($schedule->start_time, $tz)->setDate($nowLocal->year, $nowLocal->month, $nowLocal->day);
             $early = $startBoundary->copy()->subMinutes($schedule->early_access_minutes);
             $endBoundary = Carbon::parse($schedule->end_time, $tz)->setDate($nowLocal->year, $nowLocal->month, $nowLocal->day);
@@ -149,8 +193,8 @@ class AttendanceController extends Controller
             }
         }
 
-        // 1. Validasi Lokasi OpenStreetMap & Anti-Fake GPS (wajib untuk semua role termasuk Admin)
-        $locationData = $locService->validateAndAnalyze($user, $request->all());
+        // 1. Validasi Lokasi OpenStreetMap & Anti-Fake GPS (jangan hanguskan nonce sebelum verifikasi wajah lulus)
+        $locationData = $locService->validateAndAnalyze($user, $request->all(), false);
 
         // 2. Verifikasi Biometrik Wajah
         $faceData = $faceService->verifyForUser(
@@ -158,6 +202,9 @@ class AttendanceController extends Controller
             $request->input('face_descriptor'),
             $request->input('face_snapshot')
         );
+
+        // Hanguskan nonce setelah lokasi & wajah sama-sama valid
+        $locService->consumeChallenge($user->id, (string) $request->input('location_nonce'));
 
         // 3. Hitung Status Hadir vs Terlambat
         $status = 'Hadir';
@@ -277,18 +324,20 @@ class AttendanceController extends Controller
     public function updateRealisasi(Request $request)
     {
         $cleanRealisasi = $this->cleanText((string) $request->input('realisasi'));
-        $request->merge(['cleaned_realisasi' => $cleanRealisasi]);
 
         $request->validate([
             'work_attendance_id' => ['required', 'exists:work_attendances,id'],
             'realisasi' => ['required', 'string'],
-            'cleaned_realisasi' => ['required', 'string', 'min:50'],
         ], [
-            'cleaned_realisasi.min' => 'Realisasi pekerjaan minimal 50 karakter bersih.',
+            'realisasi.required' => 'Realisasi pekerjaan wajib diisi.',
         ]);
 
-        if (preg_match('/(.)\1{2,}/u', $cleanRealisasi)) {
-            return back()->withErrors(['realisasi' => 'Jangan mengulang karakter sama 3 kali berturut-turut.']);
+        if (mb_strlen($cleanRealisasi) < 50) {
+            return back()->withErrors(['realisasi' => 'Realisasi pekerjaan minimal 50 karakter bersih.']);
+        }
+
+        if (preg_match('/([\p{L}])\1{3,}/u', $cleanRealisasi)) {
+            return back()->withErrors(['realisasi' => 'Jangan mengulang huruf yang sama 4 kali berturut-turut.']);
         }
 
         $user = $request->user();

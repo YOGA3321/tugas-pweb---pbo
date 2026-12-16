@@ -220,7 +220,12 @@ export default function OvertimeIndex({
                             </div>
 
                             <div>
-                                <label className="form-label small fw-semibold mb-1">Rencana &amp; Target Output Lembur</label>
+                                <div className="d-flex justify-content-between align-items-center mb-1">
+                                    <label className="form-label small fw-semibold mb-0">Rencana &amp; Target Output Lembur</label>
+                                    <span className="tabular-nums" style={{ fontSize: '0.72rem', color: 'var(--pk-muted)' }}>
+                                        {data.reason.replace(/\s+/g, ' ').trim().length} / min 20 karakter
+                                    </span>
+                                </div>
                                 <textarea
                                     rows={4}
                                     className={`form-control ${errors.reason ? 'is-invalid' : ''}`}
@@ -229,7 +234,7 @@ export default function OvertimeIndex({
                                     placeholder="Jelaskan tugas spesifik yang harus diselesaikan saat lembur di kantor (min 20 karakter)..."
                                     required
                                 />
-                                {errors.reason && <div className="invalid-feedback">{errors.reason}</div>}
+                                {errors.reason && <div className="invalid-feedback d-block">{errors.reason}</div>}
                             </div>
 
                             <button type="submit" className="btn pk-btn-primary w-100 py-2 d-flex align-items-center justify-content-center gap-2" disabled={processing}>

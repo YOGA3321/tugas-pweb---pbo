@@ -40,10 +40,12 @@ export default function LeaveIndex({
     quotas,
     leaveTypes,
     requests,
+    todayDate,
 }: {
     quotas: QuotaRow[];
     leaveTypes: LeaveType[];
     requests: LeaveReq[];
+    todayDate?: string;
 }) {
     const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
 
@@ -152,6 +154,7 @@ export default function LeaveIndex({
                                     searchPlaceholder="Cari jenis cuti..."
                                     ariaLabel="Jenis Cuti atau Izin"
                                 />
+                                {errors.leave_type_id && <div className="invalid-feedback d-block">{errors.leave_type_id}</div>}
                             </div>
 
                             <div className="row g-2">
@@ -161,6 +164,7 @@ export default function LeaveIndex({
                                         type="date"
                                         className={`form-control ${errors.start_date ? 'is-invalid' : ''}`}
                                         value={data.start_date}
+                                        min={todayDate}
                                         onChange={(e) => setData('start_date', e.target.value)}
                                         required
                                     />
@@ -172,6 +176,7 @@ export default function LeaveIndex({
                                         type="date"
                                         className={`form-control ${errors.end_date ? 'is-invalid' : ''}`}
                                         value={data.end_date}
+                                        min={data.start_date || todayDate}
                                         onChange={(e) => setData('end_date', e.target.value)}
                                         required
                                     />

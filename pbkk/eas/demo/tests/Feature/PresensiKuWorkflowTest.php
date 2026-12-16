@@ -518,4 +518,148 @@ class PresensiKuWorkflowTest extends TestCase
         $this->actingAs($supervisor)->get("/face/photo/{$staff->id}")
             ->assertStatus(403);
     }
+
+    public function test_failed_face_verification_preserves_nonce_for_retry_and_consumes_once_succeeded(): void
+    {
+        config([
+            'attendance.gps_max_accuracy_meters' => 5000,
+            'attendance.gps_max_sample_age_seconds' => 180,
+        ]);
+
+        $staff = User::where('email', 'staff@presensiku.test')->firstOrFail();
+        $nonce = $this->actingAs($staff)->getJson('/attendance/location-challenge')->json('nonce');
+
+        // 1. Scan wajah gagal -> nonce TIDAK hangus sehingga user bisa langsung coba ulang di popup
+        $this->actingAs($staff)->post('/attendance/clock-in', [
+            'activity' => 'Menyelesaikan rekonsiliasi 1000 data presensi, optimasi kueri 20000 baris, dan dokumentasi API... selesai tepat waktu.',
+            'latitude' => -7.2801154,
+            'longitude' => 112.7973300,
+            'accuracy' => 2500.0, // Akurasi Wi-Fi laptop <= 5000m diterima
+            'sampled_at' => now()->subSeconds(90)->toIso8601String(), // 90 detik masih valid (<= 180s)
+            'location_nonce' => $nonce,
+            'face_descriptor' => array_fill(0, 128, 0.75),
+        ])->assertSessionHasErrors(['face']);
+
+        // 2. Retry dengan nonce yang SAMA dan wajah cocok -> SUKSES (sekaligus membuktikan angka 1000/20000 & "..." diterima!)
+        $rightDescriptor = $staff->faceData->getDescriptorVector();
+        $this->actingAs($staff)->post('/attendance/clock-in', [
+            'activity' => 'Menyelesaikan rekonsiliasi 1000 data presensi, optimasi kueri 20000 baris, dan dokumentasi API... selesai tepat waktu.',
+            'latitude' => -7.2801154,
+            'longitude' => 112.7973300,
+            'accuracy' => 2500.0,
+            'sampled_at' => now()->subSeconds(90)->toIso8601String(),
+            'location_nonce' => $nonce,
+            'face_descriptor' => $rightDescriptor,
+        ])->assertSessionHasNoErrors();
+
+        // 3. Replay nonce yang sama saat Clock-Out -> tetap DITOLAK (anti-replay aktif setelah sukses)
+        $this->actingAs($staff)->post('/attendance/clock-out', [
+            'latitude' => -7.2801154,
+            'longitude' => 112.7973300,
+            'accuracy' => 20.0,
+            'sampled_at' => now()->toIso8601String(),
+            'location_nonce' => $nonce,
+        ])->assertSessionHasErrors(['location']);
+    }
+
+    public function test_validation_error_keys_match_frontend_fields_for_attendance_and_overtime(): void
+    {
+        $staff = User::where('email', 'staff@presensiku.test')->firstOrFail();
+        $hrd = User::where('email', 'hrd@presensiku.test')->firstOrFail();
+        $todayStr = Carbon::now('Asia/Jakarta')->toDateString();
+
+        // 1. Rencana kerja pendek -> error pada key 'activity' (bukan 'cleaned_plan')
+        $nonce = $this->actingAs($staff)->getJson('/attendance/location-challenge')->json('nonce');
+        $this->actingAs($staff)->post('/attendance/clock-in', [
+            'activity' => 'Terlalu pendek',
+            'latitude' => -7.2801154,
+            'longitude' => 112.7973300,
+            'accuracy' => 15.0,
+            'location_nonce' => $nonce,
+        ])->assertSessionHasErrors(['activity']);
+
+        // 2. Pengulangan huruf spam (aaaa) -> ditolak pada key 'activity'
+        $this->actingAs($staff)->post('/attendance/clock-in', [
+            'activity' => str_repeat('Menulis rencana kerja harian lengkap ', 3) . 'aaaa selesai.',
+            'latitude' => -7.2801154,
+            'longitude' => 112.7973300,
+            'accuracy' => 15.0,
+            'location_nonce' => $nonce,
+        ])->assertSessionHasErrors(['activity']);
+
+        // 3. Pengajuan lembur alasan pendek -> error pada key 'reason' (bukan 'cleaned_reason')
+        $this->actingAs($staff)->post('/overtimes', [
+            'overtime_date' => $todayStr,
+            'planned_start_time' => '17:30',
+            'planned_end_time' => '19:30',
+            'reason' => 'Pendek',
+        ])->assertSessionHasErrors(['reason']);
+
+        // 4. Penugasan lembur HRD instruksi pendek -> error pada key 'reason'
+        $this->actingAs($hrd)->post('/hrd/overtimes/assign', [
+            'user_id' => $staff->id,
+            'overtime_date' => $todayStr,
+            'planned_start_time' => '17:30',
+            'planned_end_time' => '19:30',
+            'reason' => 'Singkat',
+        ])->assertSessionHasErrors(['reason']);
+
+        // 5. Clock-Out lembur realisasi pendek -> error pada key 'overtime_realisasi' (tidak bentrok dengan 'realisasi' reguler)
+        $overtime = OvertimeRequest::create([
+            'user_id' => $staff->id,
+            'overtime_date' => $todayStr,
+            'planned_start_time' => '17:30:00',
+            'planned_end_time' => '20:30:00',
+            'max_duration_minutes' => 180,
+            'reason' => 'Menyelesaikan audit bug lembur WFO malam ini.',
+            'source' => 'hrd_assigned',
+            'status' => 'approved',
+            'clock_in_at' => now()->subMinutes(45),
+            'timezone' => 'Asia/Jakarta',
+        ]);
+
+        $this->actingAs($staff)->post("/overtimes/{$overtime->id}/clock-out", [
+            'latitude' => -7.2801154,
+            'longitude' => 112.7973300,
+            'accuracy' => 15.0,
+            'location_nonce' => $nonce,
+            'realisasi' => 'Pendek',
+        ])->assertSessionHasErrors(['overtime_realisasi']);
+    }
+
+    public function test_weekend_enforcement_hrd_invalid_dates_and_face_driver_mismatch_guard(): void
+    {
+        $staff = User::where('email', 'staff@presensiku.test')->firstOrFail();
+        $hrd = User::where('email', 'hrd@presensiku.test')->firstOrFail();
+
+        // 1. Dashboard HRD & CSV Export tetap 200 (tidak 500) jika query tanggal tidak valid
+        $this->actingAs($hrd)->get('/hrd/dashboard?start_date=bukan-tanggal&end_date=9999-99-99')->assertStatus(200);
+        $this->actingAs($hrd)->get('/hrd/export-csv?start_date=invalid&end_date=invalid')->assertStatus(200);
+
+        // 2. Driver mismatch: data wajah browser (tanpa file foto) terdeteksi tidak siap saat mode azure aktif
+        config(['services.azure_face.driver' => 'azure']);
+        $faceService = app(\App\Services\FaceRecognitionService::class);
+        $this->assertFalse($faceService->isReadyForActiveDriver($staff->faceData));
+        $this->assertTrue($faceService->hasDriverMismatch($staff->faceData));
+        config(['services.azure_face.driver' => 'browser']);
+
+        // 3. Enforcement hari libur akhir pekan (Sabtu) saat ATTENDANCE_ENFORCE_WORK_DAYS=true
+        config(['attendance.enforce_work_days' => true]);
+        try {
+            Carbon::setTestNow(Carbon::create(2026, 12, 19, 9, 0, 0, 'Asia/Jakarta')); // Sabtu
+            $nonce = $this->actingAs($staff)->getJson('/attendance/location-challenge')->json('nonce');
+            $this->actingAs($staff)->post('/attendance/clock-in', [
+                'activity' => 'Menyiapkan laporan evaluasi akhir pekan dan pemeriksaan dokumentasi proyek secara lengkap di kantor hari ini.',
+                'latitude' => -7.2801154,
+                'longitude' => 112.7973300,
+                'accuracy' => 15.0,
+                'sampled_at' => now()->toIso8601String(),
+                'location_nonce' => $nonce,
+                'face_descriptor' => $staff->faceData->getDescriptorVector(),
+            ])->assertSessionHasErrors(['general']);
+        } finally {
+            Carbon::setTestNow();
+            config(['attendance.enforce_work_days' => false]);
+        }
+    }
 }

@@ -69,12 +69,13 @@ export default function AdminRoles({ roles }: { roles: Role[] }) {
                                 <label className="form-label small fw-semibold mb-1">Nama Role</label>
                                 <input
                                     type="text"
-                                    className="form-control form-control-sm"
+                                    className={`form-control form-control-sm ${form.errors.name ? 'is-invalid' : ''}`}
                                     placeholder="Contoh: Kepala Cabang"
                                     value={form.data.name}
                                     onChange={(e) => form.setData('name', e.target.value)}
                                     required
                                 />
+                                {form.errors.name && <div className="invalid-feedback">{form.errors.name}</div>}
                             </div>
                             <div>
                                 <label className="form-label small fw-semibold mb-1">Deskripsi Singkat</label>
@@ -112,6 +113,9 @@ export default function AdminRoles({ roles }: { roles: Role[] }) {
                                         );
                                     })}
                                 </div>
+                                {form.errors.permissions && (
+                                    <div className="invalid-feedback d-block mt-1">{form.errors.permissions}</div>
+                                )}
                             </div>
                             <button type="submit" className="btn pk-btn-primary btn-sm py-2" disabled={form.processing}>
                                 {form.processing ? 'Menyimpan...' : 'Simpan Role Baru'}

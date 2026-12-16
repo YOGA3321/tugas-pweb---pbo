@@ -79,7 +79,7 @@ class WorkAttendance extends Model
         }
 
         // Batas presensi pulang reguler harian pukul 19:00 WIB (jam 7 malam)
-        $cutoffRaw = (string) env('ATTENDANCE_CLOCKOUT_CUTOFF', '19:00');
+        $cutoffRaw = (string) config('attendance.clockout_cutoff', '19:00');
         [$hour, $minute] = array_pad(explode(':', $cutoffRaw), 2, '00');
         $cutoffAt = $dateLocal->copy()->setTime((int) $hour, (int) $minute, 0);
         $clockInLocal = Carbon::parse($this->clock_in_at)->setTimezone($tz);

@@ -161,26 +161,29 @@ export default function Schedules({ schedules, holidays }: { schedules: WorkSche
                                         onChange={(e) => schedForm.setData('name', e.target.value)}
                                         required
                                     />
+                                    {schedForm.errors.name && <div className="invalid-feedback">{schedForm.errors.name}</div>}
                                 </div>
                                 <div className="col-6 col-md-3">
                                     <label className="form-label small fw-semibold mb-1">Jam Masuk</label>
                                     <input
                                         type="time"
-                                        className="form-control form-control-sm"
+                                        className={`form-control form-control-sm ${schedForm.errors.start_time ? 'is-invalid' : ''}`}
                                         value={schedForm.data.start_time}
                                         onChange={(e) => schedForm.setData('start_time', e.target.value)}
                                         required
                                     />
+                                    {schedForm.errors.start_time && <div className="invalid-feedback">{schedForm.errors.start_time}</div>}
                                 </div>
                                 <div className="col-6 col-md-3">
                                     <label className="form-label small fw-semibold mb-1">Jam Pulang</label>
                                     <input
                                         type="time"
-                                        className="form-control form-control-sm"
+                                        className={`form-control form-control-sm ${schedForm.errors.end_time ? 'is-invalid' : ''}`}
                                         value={schedForm.data.end_time}
                                         onChange={(e) => schedForm.setData('end_time', e.target.value)}
                                         required
                                     />
+                                    {schedForm.errors.end_time && <div className="invalid-feedback">{schedForm.errors.end_time}</div>}
                                 </div>
                                 <div className="col-6 col-md-4">
                                     <label className="form-label small fw-semibold mb-1">Toleransi Telat (menit)</label>
@@ -261,17 +264,18 @@ export default function Schedules({ schedules, holidays }: { schedules: WorkSche
                                 />
                                 {holForm.errors.date && <div className="invalid-feedback">{holForm.errors.date}</div>}
                             </div>
-                            <div className="col-7">
-                                <label className="form-label small fw-semibold mb-1">Nama Hari Libur</label>
-                                <input
-                                    type="text"
-                                    className="form-control form-control-sm"
-                                    placeholder="Contoh: Hari Kemerdekaan"
-                                    value={holForm.data.name}
-                                    onChange={(e) => holForm.setData('name', e.target.value)}
-                                    required
-                                />
-                            </div>
+                                <div className="col-7">
+                                    <label className="form-label small fw-semibold mb-1">Nama Hari Libur</label>
+                                    <input
+                                        type="text"
+                                        className={`form-control form-control-sm ${holForm.errors.name ? 'is-invalid' : ''}`}
+                                        placeholder="Contoh: Hari Kemerdekaan"
+                                        value={holForm.data.name}
+                                        onChange={(e) => holForm.setData('name', e.target.value)}
+                                        required
+                                    />
+                                    {holForm.errors.name && <div className="invalid-feedback">{holForm.errors.name}</div>}
+                                </div>
                             <div className="col-12 mt-2">
                                 <button type="submit" className="btn pk-btn-primary btn-sm w-100 py-2" disabled={holForm.processing}>
                                     {holForm.processing ? 'Menambahkan...' : '+ Tambah Hari Libur'}

@@ -18,7 +18,8 @@ class LeaveController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $year = (int) date('Y');
+        $tz = $user->timezone ?: 'Asia/Jakarta';
+        $year = (int) Carbon::now($tz)->year;
 
         return Inertia::render('Leave/Index', [
             'quotas' => UserLeaveQuota::with('leaveType')->where('user_id', $user->id)->where('year', $year)->get(),
@@ -27,16 +28,25 @@ class LeaveController extends Controller
                 ->where('user_id', $user->id)
                 ->orderByDesc('id')
                 ->get(),
+            'todayDate' => Carbon::now($tz)->toDateString(),
         ]);
     }
 
     public function store(Request $request)
     {
+        $user = $request->user();
+        $tz = $user->timezone ?: 'Asia/Jakarta';
+        $todayStr = Carbon::now($tz)->toDateString();
+
         $validated = $request->validate([
             'leave_type_id' => ['required', 'exists:leave_types,id'],
-            'start_date' => ['required', 'date', 'after_or_equal:today'],
+            'start_date' => ['required', 'date', "after_or_equal:{$todayStr}"],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'reason' => ['required', 'string', 'min:10', 'max:500'],
+        ], [
+            'start_date.after_or_equal' => 'Tanggal mulai cuti minimal hari ini (tidak bisa backdate).',
+            'end_date.after_or_equal' => 'Tanggal selesai cuti harus sama atau setelah tanggal mulai.',
+            'reason.min' => 'Alasan pengajuan cuti minimal 10 karakter.',
         ]);
 
         $holidays = NationalHoliday::where('is_holiday', true)->pluck('date')->map(fn ($d) => Carbon::parse($d)->toDateString())->all();
@@ -51,8 +61,7 @@ class LeaveController extends Controller
             return back()->withErrors(['start_date' => 'Rentang tanggal tidak mengandung hari kerja aktif.']);
         }
 
-        $user = $request->user();
-        $year = (int) Carbon::parse($validated['start_date'])->year;
+        $year = (int) Carbon::parse($validated['start_date'], $tz)->year;
         $quota = UserLeaveQuota::where('user_id', $user->id)
             ->where('leave_type_id', $validated['leave_type_id'])
             ->where('year', $year)

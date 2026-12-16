@@ -35,10 +35,17 @@ class OvertimeController extends Controller
 
         $todayOvertime = OvertimeRequest::with(['reviewer:id,name', 'officeLocation:id,name'])
             ->where('user_id', $user->id)
-            ->whereDate('overtime_date', $todayStr)
             ->where('status', 'approved')
+            ->whereNotNull('clock_in_at')
+            ->whereNull('clock_out_at')
             ->orderByDesc('id')
-            ->first();
+            ->first()
+            ?: OvertimeRequest::with(['reviewer:id,name', 'officeLocation:id,name'])
+                ->where('user_id', $user->id)
+                ->whereDate('overtime_date', $todayStr)
+                ->where('status', 'approved')
+                ->orderByDesc('id')
+                ->first();
 
         $todayAttendance = WorkAttendance::where('user_id', $user->id)
             ->whereDate('date', $todayStr)
@@ -60,21 +67,23 @@ class OvertimeController extends Controller
         $todayStr = Carbon::now($tz)->toDateString();
 
         $cleanReason = $this->cleanText((string) $request->input('reason'));
-        $request->merge(['cleaned_reason' => $cleanReason]);
 
         $validated = $request->validate([
             'overtime_date' => ['required', 'date', "after_or_equal:{$todayStr}"],
             'planned_start_time' => ['required', 'date_format:H:i'],
             'planned_end_time' => ['required', 'date_format:H:i'],
             'reason' => ['required', 'string'],
-            'cleaned_reason' => ['required', 'string', 'min:20'],
         ], [
             'overtime_date.after_or_equal' => 'Pengajuan lembur harus untuk hari ini atau tanggal mendatang (tidak bisa backdate).',
-            'cleaned_reason.min' => 'Alasan & target output lembur minimal 20 karakter bersih.',
+            'reason.required' => 'Alasan & target output lembur wajib diisi.',
         ]);
 
-        if (preg_match('/(.)\1{2,}/u', $cleanReason)) {
-            return back()->withErrors(['reason' => 'Jangan mengulang karakter sama 3 kali berturut-turut pada alasan lembur.']);
+        if (mb_strlen($cleanReason) < 20) {
+            return back()->withErrors(['reason' => 'Alasan & target output lembur minimal 20 karakter bersih.']);
+        }
+
+        if (preg_match('/([\p{L}])\1{3,}/u', $cleanReason)) {
+            return back()->withErrors(['reason' => 'Jangan mengulang huruf yang sama 4 kali berturut-turut pada alasan lembur.']);
         }
 
         $start = Carbon::createFromFormat('Y-m-d H:i', "{$validated['overtime_date']} {$validated['planned_start_time']}", $tz);
@@ -153,7 +162,6 @@ class OvertimeController extends Controller
         $todayStr = Carbon::now($tz)->toDateString();
 
         $cleanReason = $this->cleanText((string) $request->input('reason'));
-        $request->merge(['cleaned_reason' => $cleanReason]);
 
         $validated = $request->validate([
             'user_id' => ['required', 'exists:users,id'],
@@ -161,10 +169,13 @@ class OvertimeController extends Controller
             'planned_start_time' => ['required', 'date_format:H:i'],
             'planned_end_time' => ['required', 'date_format:H:i'],
             'reason' => ['required', 'string'],
-            'cleaned_reason' => ['required', 'string', 'min:15'],
         ], [
-            'cleaned_reason.min' => 'Instruksi/tugas lembur minimal 15 karakter bersih.',
+            'reason.required' => 'Instruksi/tugas lembur wajib diisi.',
         ]);
+
+        if (mb_strlen($cleanReason) < 15) {
+            return back()->withErrors(['reason' => 'Instruksi/tugas lembur minimal 15 karakter bersih.']);
+        }
 
         $start = Carbon::createFromFormat('Y-m-d H:i', "{$validated['overtime_date']} {$validated['planned_start_time']}", $tz);
         $end = Carbon::createFromFormat('Y-m-d H:i', "{$validated['overtime_date']} {$validated['planned_end_time']}", $tz);
@@ -269,8 +280,8 @@ class OvertimeController extends Controller
             'latitude.required' => 'Izin lokasi GPS wajib aktif untuk presensi lembur WFO.',
         ]);
 
-        // 1. Validasi Lokasi OpenStreetMap + Wajib WFO
-        $locationData = $locService->validateAndAnalyze($user, $request->all());
+        // 1. Validasi Lokasi OpenStreetMap + Wajib WFO (jangan hanguskan nonce sebelum WFO & wajah lulus)
+        $locationData = $locService->validateAndAnalyze($user, $request->all(), false);
         if ($locationData['work_type'] !== 'WFO') {
             throw ValidationException::withMessages([
                 'location' => 'Presensi lembur HANYA diperbolehkan secara WFO di dalam radius kantor. Posisi GPS Anda saat ini terdeteksi di luar radius WFO (' . ($locationData['distance_meters'] ?? '?') . 'm).',
@@ -285,6 +296,9 @@ class OvertimeController extends Controller
             true,
             'overtime-snaps/'
         );
+
+        // Hanguskan nonce hanya setelah lokasi WFO & verifikasi wajah lulus
+        $locService->consumeChallenge($user->id, (string) $request->input('location_nonce'));
 
         $autoClosedRegular = false;
         $regularMarkedMissed = false;
@@ -397,7 +411,6 @@ class OvertimeController extends Controller
         }
 
         $cleanRealisasi = $this->cleanText((string) $request->input('realisasi'));
-        $request->merge(['cleaned_realisasi' => $cleanRealisasi]);
 
         $request->validate([
             'latitude' => ['required', 'numeric'],
@@ -405,22 +418,31 @@ class OvertimeController extends Controller
             'accuracy' => ['required', 'numeric'],
             'location_nonce' => ['required', 'string'],
             'realisasi' => ['required', 'string'],
-            'cleaned_realisasi' => ['required', 'string', 'min:20'],
         ], [
             'latitude.required' => 'Izin GPS wajib aktif saat menyelesaikan lembur WFO.',
-            'cleaned_realisasi.min' => 'Realisasi hasil pekerjaan lembur minimal 20 karakter bersih.',
+            'realisasi.required' => 'Realisasi hasil pekerjaan lembur wajib diisi.',
         ]);
 
-        if (preg_match('/(.)\1{2,}/u', $cleanRealisasi)) {
-            return back()->withErrors(['realisasi' => 'Jangan mengulang karakter sama 3 kali berturut-turut pada realisasi lembur.']);
+        if (mb_strlen($cleanRealisasi) < 20) {
+            return back()->withErrors([
+                'overtime_realisasi' => 'Realisasi hasil pekerjaan lembur minimal 20 karakter bersih.',
+            ]);
         }
 
-        $locationData = $locService->validateAndAnalyze($user, $request->all());
+        if (preg_match('/([\p{L}])\1{3,}/u', $cleanRealisasi)) {
+            return back()->withErrors([
+                'overtime_realisasi' => 'Jangan mengulang huruf yang sama 4 kali berturut-turut pada realisasi lembur.',
+            ]);
+        }
+
+        $locationData = $locService->validateAndAnalyze($user, $request->all(), false);
         if ($locationData['work_type'] !== 'WFO') {
             throw ValidationException::withMessages([
                 'location' => 'Clock-Out lembur wajib berada di area WFO kantor.',
             ]);
         }
+
+        $locService->consumeChallenge($user->id, (string) $request->input('location_nonce'));
 
         $rawMinutes = (int) Carbon::parse($overtime->clock_in_at)->diffInMinutes(now());
         $overtimeMinutes = min($overtime->max_duration_minutes ?: 480, max(0, $rawMinutes));

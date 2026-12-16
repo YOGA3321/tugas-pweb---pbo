@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import L from 'leaflet';
 import { AlertTriangle, CheckCircle2, Compass, MapPin, Navigation, RefreshCw } from 'lucide-react';
 import type { GpsSample, OfficeLocation } from '@/types';
@@ -8,15 +8,21 @@ export interface VerifiedGpsPayload {
     longitude: number;
     accuracy: number;
     sampled_at: string;
+    sampledAtMs: number;
     location_nonce: string;
     samples: GpsSample[];
     distance_meters: number | null;
     predicted_work_type: 'WFO' | 'WFA';
 }
 
+export interface OsmLocationCardHandle {
+    refreshLocation: () => Promise<VerifiedGpsPayload | null>;
+}
+
 interface Props {
     offices: OfficeLocation[];
     onLocationReady: (payload: VerifiedGpsPayload | null) => void;
+    maxAccuracyMeters?: number;
 }
 
 function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -46,88 +52,114 @@ function readSinglePosition(): Promise<GeolocationPosition> {
     });
 }
 
-export default function OsmLocationCard({ offices, onLocationReady }: Props) {
+const OsmLocationCard = forwardRef<OsmLocationCardHandle, Props>(function OsmLocationCard(
+    { offices, onLocationReady, maxAccuracyMeters = 5000 },
+    ref
+) {
     const mapContainerRef = useRef<HTMLDivElement | null>(null);
     const mapInstanceRef = useRef<L.Map | null>(null);
     const userLayerRef = useRef<L.LayerGroup | null>(null);
+    const activeScanRef = useRef<Promise<VerifiedGpsPayload | null> | null>(null);
 
     const [scanning, setScanning] = useState(false);
     const [gpsData, setGpsData] = useState<VerifiedGpsPayload | null>(null);
     const [gpsError, setGpsError] = useState<string | null>(null);
 
-    const scanLocation = useCallback(async () => {
-        setScanning(true);
-        setGpsError(null);
-
-        try {
-            const nonceRes = await fetch('/attendance/location-challenge', {
-                headers: { Accept: 'application/json' },
-            });
-            if (!nonceRes.ok) {
-                throw new Error('Gagal mendapatkan challenge token lokasi dari server.');
-            }
-            const { nonce } = (await nonceRes.json()) as { nonce: string };
-
-            // Ambil 3 sampel live untuk validasi konsistensi anti-spoofing
-            const samples: GpsSample[] = [];
-            for (let i = 0; i < 3; i++) {
-                const pos = await readSinglePosition();
-                samples.push({
-                    latitude: pos.coords.latitude,
-                    longitude: pos.coords.longitude,
-                    accuracy: pos.coords.accuracy,
-                    timestamp: pos.timestamp,
-                });
-                if (i < 2) {
-                    await new Promise((r) => setTimeout(r, 450));
-                }
-            }
-
-            const last = samples[samples.length - 1];
-            let nearestDist: number | null = null;
-            let predictedType: 'WFO' | 'WFA' = 'WFA';
-
-            for (const off of offices) {
-                const d = haversineMeters(last.latitude, last.longitude, off.latitude, off.longitude);
-                if (nearestDist === null || d < nearestDist) {
-                    nearestDist = d;
-                    predictedType = d <= off.radius_meters ? 'WFO' : 'WFA';
-                }
-            }
-
-            const payload: VerifiedGpsPayload = {
-                latitude: last.latitude,
-                longitude: last.longitude,
-                accuracy: Math.round(last.accuracy * 10) / 10,
-                sampled_at: new Date().toISOString(),
-                location_nonce: nonce,
-                samples,
-                distance_meters: nearestDist !== null ? Math.round(nearestDist) : null,
-                predicted_work_type: predictedType,
-            };
-
-            setGpsData(payload);
-            onLocationReady(payload);
-        } catch (err: unknown) {
-            setGpsData(null);
-            onLocationReady(null);
-
-            if (err && typeof err === 'object' && 'code' in err) {
-                const code = (err as GeolocationPositionError).code;
-                if (code === 1) {
-                    setGpsError('Izin akses lokasi ditolak. Aktifkan izin Location/GPS pada browser untuk melakukan presensi.');
-                } else if (code === 2) {
-                    setGpsError('Sinyal lokasi GPS/Wi-Fi tidak tersedia. Coba klik "Ambil Ulang Lokasi".');
-                } else {
-                    setGpsError('Waktu pencarian GPS habis (timeout). Klik "Ambil Ulang Lokasi".');
-                }
-            } else {
-                setGpsError(err instanceof Error ? err.message : 'Gagal mengakses lokasi GPS.');
-            }
-        } finally {
-            setScanning(false);
+    const scanLocation = useCallback(async (): Promise<VerifiedGpsPayload | null> => {
+        if (activeScanRef.current) {
+            return activeScanRef.current;
         }
+
+        const promise = (async (): Promise<VerifiedGpsPayload | null> => {
+            setScanning(true);
+            setGpsError(null);
+
+            try {
+                const nonceRes = await fetch('/attendance/location-challenge', {
+                    headers: { Accept: 'application/json' },
+                    credentials: 'same-origin',
+                });
+                if (!nonceRes.ok) {
+                    throw new Error('Gagal mendapatkan challenge token lokasi dari server.');
+                }
+                const { nonce } = (await nonceRes.json()) as { nonce: string };
+
+                // Ambil 3 sampel live untuk validasi konsistensi anti-spoofing
+                const samples: GpsSample[] = [];
+                for (let i = 0; i < 3; i++) {
+                    const pos = await readSinglePosition();
+                    samples.push({
+                        latitude: pos.coords.latitude,
+                        longitude: pos.coords.longitude,
+                        accuracy: pos.coords.accuracy,
+                        timestamp: pos.timestamp,
+                    });
+                    if (i < 2) {
+                        await new Promise((r) => setTimeout(r, 450));
+                    }
+                }
+
+                const last = samples[samples.length - 1];
+                let nearestDist: number | null = null;
+                let predictedType: 'WFO' | 'WFA' = 'WFA';
+
+                for (const off of offices) {
+                    const d = haversineMeters(last.latitude, last.longitude, off.latitude, off.longitude);
+                    if (nearestDist === null || d < nearestDist) {
+                        nearestDist = d;
+                        predictedType = d <= off.radius_meters ? 'WFO' : 'WFA';
+                    }
+                }
+
+                const payload: VerifiedGpsPayload = {
+                    latitude: last.latitude,
+                    longitude: last.longitude,
+                    accuracy: Math.round(last.accuracy * 10) / 10,
+                    sampled_at: new Date().toISOString(),
+                    sampledAtMs: Date.now(),
+                    location_nonce: nonce,
+                    samples,
+                    distance_meters: nearestDist !== null ? Math.round(nearestDist) : null,
+                    predicted_work_type: predictedType,
+                };
+
+                setGpsData(payload);
+                onLocationReady(payload);
+                return payload;
+            } catch (err: unknown) {
+                setGpsData(null);
+                onLocationReady(null);
+
+                if (err && typeof err === 'object' && 'code' in err) {
+                    const code = (err as GeolocationPositionError).code;
+                    if (code === 1) {
+                        setGpsError('Izin akses lokasi ditolak. Aktifkan izin Location/GPS pada browser untuk melakukan presensi.');
+                    } else if (code === 2) {
+                        setGpsError('Sinyal lokasi GPS/Wi-Fi tidak tersedia. Coba klik "Ambil Ulang Lokasi".');
+                    } else {
+                        setGpsError('Waktu pencarian GPS habis (timeout). Klik "Ambil Ulang Lokasi".');
+                    }
+                } else {
+                    setGpsError(err instanceof Error ? err.message : 'Gagal mengakses lokasi GPS.');
+                }
+                return null;
+            } finally {
+                setScanning(false);
+                activeScanRef.current = null;
+            }
+        })();
+
+        activeScanRef.current = promise;
+        return promise;
     }, [offices, onLocationReady]);
+
+    useImperativeHandle(
+        ref,
+        () => ({
+            refreshLocation: scanLocation,
+        }),
+        [scanLocation]
+    );
 
     // Inisialisasi OpenStreetMap Leaflet sekali
     useEffect(() => {
@@ -221,6 +253,8 @@ export default function OsmLocationCard({ offices, onLocationReady }: Props) {
         return `${meters} m`;
     };
 
+    const isAccuracyTooHigh = Boolean(gpsData && gpsData.accuracy > maxAccuracyMeters);
+
     return (
         <div className="pk-card p-3 p-md-4 h-100 d-flex flex-column">
             <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
@@ -233,11 +267,13 @@ export default function OsmLocationCard({ offices, onLocationReady }: Props) {
                             <h2 className="h6 fw-bold mb-0">Lokasi OpenStreetMap</h2>
                             {scanning ? (
                                 <span className="pk-badge-soft pk-badge-warning">Memindai...</span>
-                            ) : gpsData ? (
+                            ) : gpsData && !isAccuracyTooHigh ? (
                                 <span className="pk-badge-soft pk-badge-success">
                                     <span className="pk-dot pk-dot-pulse" style={{ backgroundColor: 'var(--pk-success)' }} />
                                     Terkunci
                                 </span>
+                            ) : gpsData && isAccuracyTooHigh ? (
+                                <span className="pk-badge-soft pk-badge-danger">Akurasi Rendah</span>
                             ) : (
                                 <span className="pk-badge-soft pk-badge-danger">Belum Aktif</span>
                             )}
@@ -250,7 +286,7 @@ export default function OsmLocationCard({ offices, onLocationReady }: Props) {
                 <button
                     type="button"
                     className="btn pk-btn-ghost btn-sm d-inline-flex align-items-center gap-2 px-3"
-                    onClick={scanLocation}
+                    onClick={() => void scanLocation()}
                     disabled={scanning}
                 >
                     <RefreshCw size={14} className={scanning ? 'spin' : ''} />
@@ -263,7 +299,18 @@ export default function OsmLocationCard({ offices, onLocationReady }: Props) {
                     <div className="d-flex align-items-start gap-2">
                         <AlertTriangle size={18} className="flex-shrink-0 mt-1" />
                         <div style={{ fontSize: '0.82rem' }}>
-                            <strong>Lokasi Terkunci:</strong> {gpsError}
+                            <strong>Gagal Mengakses Lokasi:</strong> {gpsError}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {isAccuracyTooHigh && gpsData && (
+                <div className="pk-banner pk-banner-warning mb-3">
+                    <div className="d-flex align-items-start gap-2">
+                        <AlertTriangle size={18} className="flex-shrink-0 mt-1" />
+                        <div style={{ fontSize: '0.82rem' }}>
+                            <strong>Akurasi GPS Rendah (±{gpsData.accuracy}m):</strong> Maksimal akurasi yang diizinkan adalah {maxAccuracyMeters}m. Coba klik <strong>Ambil Ulang</strong> di area terbuka atau aktifkan Location/GPS pada perangkat Anda.
                         </div>
                     </div>
                 </div>
@@ -345,4 +392,6 @@ export default function OsmLocationCard({ offices, onLocationReady }: Props) {
             </div>
         </div>
     );
-}
+});
+
+export default OsmLocationCard;

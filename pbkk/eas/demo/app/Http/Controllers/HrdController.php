@@ -17,13 +17,16 @@ class HrdController extends Controller
     public function dashboard(Request $request)
     {
         $tz = 'Asia/Jakarta';
-        $todayStr = Carbon::now($tz)->toDateString();
-        $startDate = $request->query('start_date')
-            ? Carbon::parse($request->query('start_date'), $tz)->toDateString()
-            : Carbon::now($tz)->startOfMonth()->toDateString();
-        $endDate = $request->query('end_date')
-            ? Carbon::parse($request->query('end_date'), $tz)->toDateString()
-            : $todayStr;
+        $nowLocal = Carbon::now($tz);
+        $todayStr = $nowLocal->toDateString();
+
+        $this->syncOverdueAttendances();
+
+        $startDate = $this->parseDateOrDefault($request->query('start_date'), $nowLocal->copy()->startOfMonth(), $tz);
+        $endDate = $this->parseDateOrDefault($request->query('end_date'), $nowLocal->copy(), $tz);
+        if ($startDate > $endDate) {
+            [$startDate, $endDate] = [$endDate, $startDate];
+        }
 
         $todayAttendances = WorkAttendance::with(['user.role', 'user.department', 'activity', 'officeLocation'])
             ->whereDate('date', $todayStr)
@@ -120,8 +123,14 @@ class HrdController extends Controller
     public function exportCsv(Request $request): StreamedResponse
     {
         $tz = 'Asia/Jakarta';
-        $startDate = $request->query('start_date', Carbon::now($tz)->startOfMonth()->toDateString());
-        $endDate = $request->query('end_date', Carbon::now($tz)->toDateString());
+        $nowLocal = Carbon::now($tz);
+        $this->syncOverdueAttendances();
+
+        $startDate = $this->parseDateOrDefault($request->query('start_date'), $nowLocal->copy()->startOfMonth(), $tz);
+        $endDate = $this->parseDateOrDefault($request->query('end_date'), $nowLocal->copy(), $tz);
+        if ($startDate > $endDate) {
+            [$startDate, $endDate] = [$endDate, $startDate];
+        }
 
         $rows = WorkAttendance::with(['user.role', 'user.department', 'activity'])
             ->whereBetween('date', [$startDate, $endDate])
@@ -221,5 +230,32 @@ class HrdController extends Controller
         $holiday->delete();
 
         return back()->with('success', 'Hari libur dihapus.');
+    }
+
+    private function parseDateOrDefault(mixed $raw, Carbon $fallback, string $tz): string
+    {
+        if (! is_string($raw) || trim($raw) === '') {
+            return $fallback->toDateString();
+        }
+
+        try {
+            return Carbon::parse(trim($raw), $tz)->toDateString();
+        } catch (\Throwable) {
+            return $fallback->toDateString();
+        }
+    }
+
+    private function syncOverdueAttendances(): void
+    {
+        $open = WorkAttendance::whereNotNull('clock_in_at')
+            ->whereNull('clock_out_at')
+            ->where('status', '!=', 'Tidak Presensi Pulang')
+            ->get();
+
+        foreach ($open as $att) {
+            if ($att->hasMissedClockOut()) {
+                $att->update(['status' => 'Tidak Presensi Pulang']);
+            }
+        }
     }
 }

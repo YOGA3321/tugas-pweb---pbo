@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
@@ -10,7 +10,9 @@ import {
     Eye,
     FileText,
     MapPin,
+    Pencil,
     Play,
+    RefreshCw,
     ScanFace,
     Search,
     Sparkles,
@@ -22,7 +24,7 @@ import {
 import AppLayout from '@/Components/AppLayout';
 import AttendanceDetailModal from '@/Components/AttendanceDetailModal';
 import FaceScannerWidget from '@/Components/FaceScannerWidget';
-import OsmLocationCard, { type VerifiedGpsPayload } from '@/Components/OsmLocationCard';
+import OsmLocationCard, { type OsmLocationCardHandle, type VerifiedGpsPayload } from '@/Components/OsmLocationCard';
 import type { CapturedFaceResult } from '@/lib/faceApi';
 import type { OfficeLocation, OvertimeRequest, SharedPageProps, WorkAttendance, WorkSchedule } from '@/types';
 
@@ -33,6 +35,11 @@ interface Props {
     officeLocations: OfficeLocation[];
     isWorkDay: boolean;
     holidayName: string | null;
+    nonWorkDayReason?: string | null;
+    gpsConfig?: {
+        maxAccuracyMeters: number;
+        maxSampleAgeSeconds: number;
+    };
     activeLeave: { id: number; reason: string; leave_type?: { name: string } } | null;
     history: WorkAttendance[];
     clientIp: string;
@@ -77,6 +84,8 @@ export default function WorkTime({
     officeLocations,
     isWorkDay,
     holidayName,
+    nonWorkDayReason = null,
+    gpsConfig,
     activeLeave,
     history,
     clientIp,
@@ -87,15 +96,27 @@ export default function WorkTime({
         user?.role && (user.role.slug === 'super-admin' || user.role.permissions.includes('admin.users'))
     );
 
+    const maxAccuracyMeters = gpsConfig?.maxAccuracyMeters ?? 5000;
+    const maxSampleAgeSeconds = gpsConfig?.maxSampleAgeSeconds ?? 180;
+
+    const osmRef = useRef<OsmLocationCardHandle | null>(null);
+    const gpsConsumedRef = useRef(false);
+
     const [nowClock, setNowClock] = useState(new Date());
     const [gpsPayload, setGpsPayload] = useState<VerifiedGpsPayload | null>(null);
+    const [refreshingGps, setRefreshingGps] = useState(false);
+    const [modalGpsError, setModalGpsError] = useState<string | null>(null);
     const [faceCapture, setFaceCapture] = useState<CapturedFaceResult | null>(null);
     const [showFaceModal, setShowFaceModal] = useState(false);
     const [faceModalMode, setFaceModalMode] = useState<'regular' | 'overtime'>('regular');
     const [planText, setPlanText] = useState('');
     const [planClientError, setPlanClientError] = useState<string | null>(null);
+    const hasSavedRealisasi = Boolean(todayAttendance?.activity?.realisasi_description?.trim());
     const [realisasiText, setRealisasiText] = useState(todayAttendance?.activity?.realisasi_description || '');
+    const [editingRealisasi, setEditingRealisasi] = useState(!hasSavedRealisasi);
+    const [realisasiClientError, setRealisasiClientError] = useState<string | null>(null);
     const [overtimeRealisasi, setOvertimeRealisasi] = useState(todayOvertime?.realisasi_description || '');
+    const [overtimeRealisasiClientError, setOvertimeRealisasiClientError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [detailTarget, setDetailTarget] = useState<WorkAttendance | null>(null);
 
@@ -107,11 +128,31 @@ export default function WorkTime({
         return () => clearInterval(timer);
     }, []);
 
+    useEffect(() => {
+        const saved = todayAttendance?.activity?.realisasi_description || '';
+        setRealisasiText(saved);
+        setEditingRealisasi(!saved.trim());
+    }, [todayAttendance?.id, todayAttendance?.activity?.realisasi_description]);
+
+    useEffect(() => {
+        setOvertimeRealisasi(todayOvertime?.realisasi_description || '');
+    }, [todayOvertime?.id, todayOvertime?.realisasi_description]);
+
+    const handleLocationReady = useCallback((payload: VerifiedGpsPayload | null) => {
+        setGpsPayload(payload);
+        if (payload) {
+            gpsConsumedRef.current = false;
+            setModalGpsError(null);
+        }
+    }, []);
+
     const cleanLength = (txt: string) => txt.replace(/\s+/g, ' ').trim().length;
     const planLen = cleanLength(planText);
     const planPercent = Math.min(100, Math.round((planLen / 100) * 100));
     const realisasiLen = cleanLength(realisasiText);
     const realisasiPercent = Math.min(100, Math.round((realisasiLen / 50) * 100));
+    const overtimeRealisasiLen = cleanLength(overtimeRealisasi);
+    const overtimeRealisasiPercent = Math.min(100, Math.round((overtimeRealisasiLen / 20) * 100));
 
     // Ringkasan Kehadiran Pribadi Bulan Ini
     const monthlyStats = useMemo(() => {
@@ -152,16 +193,47 @@ export default function WorkTime({
         });
     }, [history, historyFilter, historySearch]);
 
+    const ensureFreshGps = async (): Promise<VerifiedGpsPayload | null> => {
+        const maxSafeAgeMs = Math.max(30_000, (maxSampleAgeSeconds - 25) * 1000);
+        const isStale = !gpsPayload || gpsConsumedRef.current || Date.now() - gpsPayload.sampledAtMs > maxSafeAgeMs;
+        const isPoorAccuracy = Boolean(gpsPayload && gpsPayload.accuracy > maxAccuracyMeters);
+
+        if (!isStale && !isPoorAccuracy && gpsPayload) {
+            return gpsPayload;
+        }
+
+        setRefreshingGps(true);
+        setModalGpsError(null);
+        try {
+            const fresh = await osmRef.current?.refreshLocation();
+            if (!fresh) {
+                setModalGpsError('Gagal memperbarui lokasi GPS. Pastikan izin lokasi browser aktif lalu klik "Ambil Ulang Lokasi".');
+                return null;
+            }
+            if (fresh.accuracy > maxAccuracyMeters) {
+                setModalGpsError(
+                    `Akurasi GPS saat ini ±${fresh.accuracy}m (maksimal ${maxAccuracyMeters}m). Coba klik "Ambil Ulang Lokasi" di dekat jendela atau area terbuka.`
+                );
+                return null;
+            }
+            gpsConsumedRef.current = false;
+            return fresh;
+        } finally {
+            setRefreshingGps(false);
+        }
+    };
+
     const handleOpenFaceModal = (e: React.FormEvent) => {
         e.preventDefault();
         setPlanClientError(null);
+        setModalGpsError(null);
 
         if (planLen < 100) {
             setPlanClientError(`Rencana aktivitas kerja minimal 100 karakter bersih (kurang ${100 - planLen} karakter lagi).`);
             return;
         }
 
-        if (!gpsPayload || !user?.has_face_data || !!activeLeave || !isWorkDay) {
+        if (!gpsPayload || gpsPayload.accuracy > maxAccuracyMeters || !user?.has_face_data || !!activeLeave || !isWorkDay) {
             return;
         }
 
@@ -171,46 +243,81 @@ export default function WorkTime({
     };
 
     const handleOpenOvertimeModal = () => {
-        if (!gpsPayload || gpsPayload.predicted_work_type !== 'WFO' || !user?.has_face_data || !todayOvertime) {
+        if (!gpsPayload || gpsPayload.accuracy > maxAccuracyMeters || gpsPayload.predicted_work_type !== 'WFO' || !user?.has_face_data || !todayOvertime) {
             return;
         }
+        setModalGpsError(null);
         setFaceModalMode('overtime');
         setFaceCapture(null);
         setShowFaceModal(true);
     };
 
     const closeFaceModal = () => {
-        if (submitting) return;
+        if (submitting || refreshingGps) return;
         setShowFaceModal(false);
         setFaceCapture(null);
+        setModalGpsError(null);
     };
 
-    const handleConfirmClockIn = () => {
-        if (!gpsPayload || !faceCapture) return;
+    const handleManualRefreshInModal = async () => {
+        setRefreshingGps(true);
+        setModalGpsError(null);
+        try {
+            const fresh = await osmRef.current?.refreshLocation();
+            if (!fresh) {
+                setModalGpsError('Gagal mengambil lokasi GPS baru. Pastikan izin lokasi browser aktif.');
+            } else if (fresh.accuracy > maxAccuracyMeters) {
+                setModalGpsError(`Akurasi GPS masih terlalu lebar (±${fresh.accuracy}m > ${maxAccuracyMeters}m).`);
+            }
+        } finally {
+            setRefreshingGps(false);
+        }
+    };
+
+    const handleConfirmClockIn = async () => {
+        if (!faceCapture || submitting || refreshingGps) return;
+
+        const freshGps = await ensureFreshGps();
+        if (!freshGps) return;
+
+        if (faceModalMode === 'overtime' && freshGps.predicted_work_type !== 'WFO') {
+            setModalGpsError(
+                `Posisi GPS terbaru terdeteksi di luar radius kantor (WFA · jarak ${freshGps.distance_meters ?? '?'}m). Lembur wajib WFO.`
+            );
+            return;
+        }
+
         setSubmitting(true);
+
+        const locationBody = {
+            latitude: freshGps.latitude,
+            longitude: freshGps.longitude,
+            accuracy: freshGps.accuracy,
+            sampled_at: freshGps.sampled_at,
+            location_nonce: freshGps.location_nonce,
+            samples: freshGps.samples.map((s) => ({
+                latitude: s.latitude,
+                longitude: s.longitude,
+                accuracy: s.accuracy,
+                timestamp: s.timestamp,
+            })),
+        };
 
         if (faceModalMode === 'overtime' && todayOvertime) {
             router.post(
                 `/overtimes/${todayOvertime.id}/clock-in`,
                 {
-                    latitude: gpsPayload.latitude,
-                    longitude: gpsPayload.longitude,
-                    accuracy: gpsPayload.accuracy,
-                    sampled_at: gpsPayload.sampled_at,
-                    location_nonce: gpsPayload.location_nonce,
-                    samples: gpsPayload.samples.map((s) => ({
-                        latitude: s.latitude,
-                        longitude: s.longitude,
-                        accuracy: s.accuracy,
-                        timestamp: s.timestamp,
-                    })),
+                    ...locationBody,
                     face_descriptor: faceCapture.descriptor,
                     face_snapshot: faceCapture.snapshotBase64,
                 },
                 {
                     onSuccess: () => {
+                        gpsConsumedRef.current = true;
                         setShowFaceModal(false);
                         setFaceCapture(null);
+                        setModalGpsError(null);
+                        void osmRef.current?.refreshLocation();
                     },
                     onFinish: () => setSubmitting(false),
                 }
@@ -222,43 +329,40 @@ export default function WorkTime({
             '/attendance/clock-in',
             {
                 activity: planText,
-                latitude: gpsPayload.latitude,
-                longitude: gpsPayload.longitude,
-                accuracy: gpsPayload.accuracy,
-                sampled_at: gpsPayload.sampled_at,
-                location_nonce: gpsPayload.location_nonce,
-                samples: gpsPayload.samples.map((s) => ({
-                    latitude: s.latitude,
-                    longitude: s.longitude,
-                    accuracy: s.accuracy,
-                    timestamp: s.timestamp,
-                })),
+                ...locationBody,
                 face_descriptor: faceCapture.descriptor,
                 face_snapshot: faceCapture.snapshotBase64,
             },
             {
                 onSuccess: () => {
+                    gpsConsumedRef.current = true;
                     setShowFaceModal(false);
                     setFaceCapture(null);
+                    setModalGpsError(null);
+                    void osmRef.current?.refreshLocation();
                 },
                 onFinish: () => setSubmitting(false),
             }
         );
     };
 
-    const handleClockOut = () => {
-        if (!gpsPayload) return;
+    const handleClockOut = async () => {
+        if (submitting || refreshingGps) return;
+
+        const freshGps = await ensureFreshGps();
+        if (!freshGps) return;
+
         setSubmitting(true);
 
         router.post(
             '/attendance/clock-out',
             {
-                latitude: gpsPayload.latitude,
-                longitude: gpsPayload.longitude,
-                accuracy: gpsPayload.accuracy,
-                sampled_at: gpsPayload.sampled_at,
-                location_nonce: gpsPayload.location_nonce,
-                samples: gpsPayload.samples.map((s) => ({
+                latitude: freshGps.latitude,
+                longitude: freshGps.longitude,
+                accuracy: freshGps.accuracy,
+                sampled_at: freshGps.sampled_at,
+                location_nonce: freshGps.location_nonce,
+                samples: freshGps.samples.map((s) => ({
                     latitude: s.latitude,
                     longitude: s.longitude,
                     accuracy: s.accuracy,
@@ -266,6 +370,10 @@ export default function WorkTime({
                 })),
             },
             {
+                onSuccess: () => {
+                    gpsConsumedRef.current = true;
+                    void osmRef.current?.refreshLocation();
+                },
                 onFinish: () => setSubmitting(false),
             }
         );
@@ -274,6 +382,13 @@ export default function WorkTime({
     const handleSaveRealisasi = (e: React.FormEvent) => {
         e.preventDefault();
         if (!todayAttendance) return;
+        setRealisasiClientError(null);
+
+        if (realisasiLen < 50) {
+            setRealisasiClientError(`Realisasi pekerjaan minimal 50 karakter bersih (kurang ${50 - realisasiLen} karakter lagi).`);
+            return;
+        }
+
         setSubmitting(true);
 
         router.post(
@@ -283,26 +398,46 @@ export default function WorkTime({
                 realisasi: realisasiText,
             },
             {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setEditingRealisasi(false);
+                    setRealisasiClientError(null);
+                },
                 onFinish: () => setSubmitting(false),
             }
         );
     };
 
-    const handleOvertimeClockOut = (e: React.FormEvent) => {
+    const handleOvertimeClockOut = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!gpsPayload || !todayOvertime) return;
+        if (!todayOvertime || submitting || refreshingGps) return;
+        setOvertimeRealisasiClientError(null);
+
+        if (overtimeRealisasiLen < 20) {
+            setOvertimeRealisasiClientError(`Realisasi hasil lembur minimal 20 karakter bersih (kurang ${20 - overtimeRealisasiLen} karakter lagi).`);
+            return;
+        }
+
+        const freshGps = await ensureFreshGps();
+        if (!freshGps) return;
+
+        if (freshGps.predicted_work_type !== 'WFO') {
+            setModalGpsError('Clock-Out lembur wajib berada di area WFO kantor.');
+            return;
+        }
+
         setSubmitting(true);
 
         router.post(
             `/overtimes/${todayOvertime.id}/clock-out`,
             {
                 realisasi: overtimeRealisasi,
-                latitude: gpsPayload.latitude,
-                longitude: gpsPayload.longitude,
-                accuracy: gpsPayload.accuracy,
-                sampled_at: gpsPayload.sampled_at,
-                location_nonce: gpsPayload.location_nonce,
-                samples: gpsPayload.samples.map((s) => ({
+                latitude: freshGps.latitude,
+                longitude: freshGps.longitude,
+                accuracy: freshGps.accuracy,
+                sampled_at: freshGps.sampled_at,
+                location_nonce: freshGps.location_nonce,
+                samples: freshGps.samples.map((s) => ({
                     latitude: s.latitude,
                     longitude: s.longitude,
                     accuracy: s.accuracy,
@@ -310,6 +445,10 @@ export default function WorkTime({
                 })),
             },
             {
+                onSuccess: () => {
+                    gpsConsumedRef.current = true;
+                    void osmRef.current?.refreshLocation();
+                },
                 onFinish: () => setSubmitting(false),
             }
         );
@@ -319,7 +458,8 @@ export default function WorkTime({
     const isPlanReady = planLen >= 100;
     const isFaceReady = Boolean(user?.has_face_data);
     const isGpsReady = Boolean(gpsPayload);
-    const canSubmitClockIn = !submitting && isGpsReady && isFaceReady && !activeLeave && isWorkDay;
+    const isGpsAccuracyOk = Boolean(gpsPayload && gpsPayload.accuracy <= maxAccuracyMeters);
+    const canSubmitClockIn = !submitting && !refreshingGps && isGpsReady && isGpsAccuracyOk && isFaceReady && !activeLeave && isWorkDay;
 
     return (
         <AppLayout
@@ -488,10 +628,10 @@ export default function WorkTime({
                     </div>
                 </div>
             )}
-            {errors.location && (
+            {(errors.location || (!showFaceModal && modalGpsError)) && (
                 <div className="pk-banner pk-banner-danger mb-3">
                     <div className="d-flex align-items-center gap-2">
-                        <MapPin size={17} /> <span>{errors.location}</span>
+                        <MapPin size={17} /> <span>{modalGpsError || errors.location}</span>
                     </div>
                 </div>
             )}
@@ -503,12 +643,20 @@ export default function WorkTime({
                 </div>
             )}
 
-            {!isWorkDay && holidayName && (
+            {!isWorkDay && (
                 <div className="pk-banner pk-banner-info mb-3">
                     <div className="d-flex align-items-center gap-2">
                         <Calendar size={17} style={{ color: 'var(--pk-accent)' }} />
                         <span>
-                            Hari ini libur: <strong>{holidayName}</strong>. Presensi harian ditutup.
+                            {holidayName ? (
+                                <>
+                                    Hari ini libur: <strong>{holidayName}</strong>. Presensi harian ditutup.
+                                </>
+                            ) : (
+                                <>
+                                    <strong>{nonWorkDayReason || 'Hari ini di luar jadwal hari kerja aktif.'}</strong> Presensi reguler ditutup (HRD dapat mengatur hari kerja aktif pada menu Jadwal &amp; Libur).
+                                </>
+                            )}
                         </span>
                     </div>
                 </div>
@@ -533,9 +681,17 @@ export default function WorkTime({
                             <ScanFace size={17} />
                         </span>
                         <div>
-                            <div className="fw-semibold">Biometrik Wajah Belum Terdaftar</div>
+                            <div className="fw-semibold">
+                                {user?.face_driver_mismatch
+                                    ? 'Perlu Daftar Ulang Biometrik Wajah'
+                                    : 'Biometrik Wajah Belum Terdaftar'}
+                            </div>
                             <div style={{ fontSize: '0.8rem', color: 'var(--pk-muted)' }}>
-                                {canManageFace
+                                {user?.face_driver_mismatch
+                                    ? canManageFace
+                                        ? 'Data wajah sebelumnya tidak kompatibel dengan mesin verifikasi aktif saat ini. Daftarkan ulang wajah Anda di menu Verifikasi Wajah.'
+                                        : 'Data wajah Anda perlu didaftarkan ulang oleh HRD/Admin agar sesuai dengan mesin verifikasi aktif.'
+                                    : canManageFace
                                     ? 'Daftarkan wajah Anda terlebih dahulu agar tombol Clock-In dapat digunakan.'
                                     : 'Hubungi HRD atau Super Admin untuk pendaftaran data biometrik wajah pertama kali.'}
                             </div>
@@ -543,7 +699,7 @@ export default function WorkTime({
                     </div>
                     {canManageFace && (
                         <Link href="/face" className="btn pk-btn-primary btn-sm px-3 py-2">
-                            Daftar Wajah Sekarang
+                            {user?.face_driver_mismatch ? 'Daftar Ulang Wajah' : 'Daftar Wajah Sekarang'}
                         </Link>
                     )}
                 </div>
@@ -569,16 +725,20 @@ export default function WorkTime({
 
                                 {/* 3-Step Readiness Checklist */}
                                 <div className="pk-readiness-grid mb-3">
-                                    <div className={`pk-check-pill ${isGpsReady ? 'is-ready' : ''}`}>
+                                    <div className={`pk-check-pill ${isGpsReady && isGpsAccuracyOk ? 'is-ready' : isGpsReady && !isGpsAccuracyOk ? 'is-error' : ''}`}>
                                         <MapPin
                                             size={16}
                                             className="flex-shrink-0"
-                                            style={{ color: isGpsReady ? 'var(--pk-success)' : 'var(--pk-muted)' }}
+                                            style={{ color: isGpsReady && isGpsAccuracyOk ? 'var(--pk-success)' : isGpsReady ? 'var(--pk-danger)' : 'var(--pk-muted)' }}
                                         />
                                         <div className="min-w-0">
                                             <div className="fw-semibold" style={{ fontSize: '0.74rem' }}>1. Lokasi GPS</div>
                                             <div className="text-truncate tabular-nums" style={{ fontSize: '0.7rem', color: 'var(--pk-muted)' }}>
-                                                {gpsPayload ? `${gpsPayload.predicted_work_type} · ±${gpsPayload.accuracy}m` : 'Memindai...'}
+                                                {gpsPayload
+                                                    ? isGpsAccuracyOk
+                                                        ? `${gpsPayload.predicted_work_type} · ±${gpsPayload.accuracy}m`
+                                                        : `Akurasi rendah (±${gpsPayload.accuracy}m)`
+                                                    : 'Memindai...'}
                                             </div>
                                         </div>
                                     </div>
@@ -643,8 +803,10 @@ export default function WorkTime({
                                         />
                                     </div>
 
-                                    {(errors.activity || planClientError) && (
-                                        <div className="invalid-feedback d-block mb-2">{errors.activity || planClientError}</div>
+                                    {(errors.activity || errors.cleaned_plan || planClientError) && (
+                                        <div className="invalid-feedback d-block mb-2">
+                                            {errors.activity || errors.cleaned_plan || planClientError}
+                                        </div>
                                     )}
 
                                     <div className="d-flex flex-wrap align-items-center gap-2 mt-2 mb-3">
@@ -674,11 +836,21 @@ export default function WorkTime({
                                 disabled={!canSubmitClockIn}
                             >
                                 <Play size={16} />
-                                {!isGpsReady
+                                {!isWorkDay
+                                    ? holidayName
+                                        ? `Hari Libur (${holidayName})`
+                                        : 'Hari Ini Di Luar Jadwal Hari Kerja'
+                                    : activeLeave
+                                    ? 'Sedang Dalam Masa Cuti'
+                                    : !isGpsReady
                                     ? 'Menunggu Lokasi GPS Terkunci...'
+                                    : !isGpsAccuracyOk
+                                    ? 'Akurasi GPS Belum Memenuhi Syarat'
                                     : !isFaceReady
-                                    ? 'Wajah Belum Terdaftar HRD/Admin'
-                                    : submitting
+                                    ? user?.face_driver_mismatch
+                                        ? 'Perlu Daftar Ulang Wajah'
+                                        : 'Wajah Belum Terdaftar HRD/Admin'
+                                    : submitting || refreshingGps
                                     ? 'Memproses Clock-In...'
                                     : 'Lanjut Pindai Wajah & Mulai Kerja'}
                             </button>
@@ -762,12 +934,16 @@ export default function WorkTime({
                                 type="button"
                                 className="btn btn-danger w-100 py-2 d-flex align-items-center justify-content-center gap-2 fw-semibold"
                                 style={{ borderRadius: 10 }}
-                                onClick={handleClockOut}
-                                disabled={submitting || !gpsPayload}
+                                onClick={() => void handleClockOut()}
+                                disabled={submitting || refreshingGps || !gpsPayload || !isGpsAccuracyOk}
                             >
                                 <Square size={16} />
                                 {!gpsPayload
                                     ? 'Aktifkan GPS untuk Clock-Out...'
+                                    : !isGpsAccuracyOk
+                                    ? 'Akurasi GPS Belum Memenuhi Syarat'
+                                    : refreshingGps
+                                    ? 'Memperbarui Lokasi GPS...'
                                     : submitting
                                     ? 'Mencatat Clock-Out...'
                                     : 'Clock-Out / Selesai Bekerja'}
@@ -775,9 +951,9 @@ export default function WorkTime({
                         </div>
                     )}
 
-                    {/* Completed Shift + Realisasi Form */}
+                    {/* Completed Shift + Realisasi Form / Saved Confirmation */}
                     {todayAttendance && todayAttendance.clock_out_at && (
-                        <form onSubmit={handleSaveRealisasi} className="pk-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+                        <div className="pk-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
                             <div>
                                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                                     <span className="pk-badge-soft pk-badge-success">
@@ -807,40 +983,132 @@ export default function WorkTime({
                                     </div>
                                 </div>
 
-                                <div className="d-flex justify-content-between align-items-center mb-2">
-                                    <label className="form-label small fw-semibold mb-0">Realisasi Pekerjaan Hari Ini</label>
-                                    <span className={`pk-badge-soft tabular-nums ${realisasiLen >= 50 ? 'pk-badge-success' : 'pk-badge-neutral'}`}>
-                                        {realisasiLen} / 50 karakter
-                                    </span>
-                                </div>
+                                {hasSavedRealisasi && !editingRealisasi ? (
+                                    <div className="d-flex flex-column gap-3">
+                                        <div className="pk-banner pk-banner-success mb-0">
+                                            <div className="d-flex align-items-start gap-2">
+                                                <CheckCircle2 size={17} className="flex-shrink-0 mt-1" style={{ color: 'var(--pk-success)' }} />
+                                                <div style={{ fontSize: '0.83rem' }}>
+                                                    <div className="fw-semibold">Realisasi Pekerjaan Tersimpan</div>
+                                                    <div style={{ color: 'var(--pk-text-secondary)' }}>
+                                                        Laporan hasil kerja hari ini sudah tercatat di sistem &amp; dapat dilihat pada Detail Riwayat maupun Dashboard HRD.
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
 
-                                <textarea
-                                    rows={4}
-                                    className={`form-control mb-2 ${errors.realisasi ? 'is-invalid' : ''}`}
-                                    value={realisasiText}
-                                    onChange={(e) => setRealisasiText(e.target.value)}
-                                    placeholder="Ringkas hasil pekerjaan yang telah Anda selesaikan hari ini..."
-                                    required
-                                />
-                                <div className="pk-progress-track mb-2">
-                                    <div
-                                        className={`pk-progress-fill ${realisasiLen >= 50 ? 'is-success' : ''}`}
-                                        style={{ width: `${realisasiPercent}%` }}
-                                    />
-                                </div>
-                                {errors.realisasi && <div className="invalid-feedback d-block mb-2">{errors.realisasi}</div>}
+                                        <div
+                                            className="p-3 rounded-3"
+                                            style={{ background: 'var(--pk-surface-subtle)', border: '1px solid var(--pk-border)', fontSize: '0.84rem' }}
+                                        >
+                                            <div className="d-flex justify-content-between align-items-center mb-1">
+                                                <span className="fw-semibold d-flex align-items-center gap-1">
+                                                    <FileText size={14} style={{ color: 'var(--pk-accent)' }} />
+                                                    Realisasi Tercatat
+                                                </span>
+                                                <span className="pk-badge-soft pk-badge-success" style={{ fontSize: '0.7rem' }}>
+                                                    Tersimpan
+                                                </span>
+                                            </div>
+                                            <div style={{ color: 'var(--pk-text-secondary)', whiteSpace: 'pre-wrap' }}>
+                                                {todayAttendance.activity?.realisasi_description}
+                                            </div>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <form id="pk-realisasi-form" onSubmit={handleSaveRealisasi}>
+                                        <div className="d-flex justify-content-between align-items-center mb-2">
+                                            <label className="form-label small fw-semibold mb-0">Realisasi Pekerjaan Hari Ini</label>
+                                            <span className={`pk-badge-soft tabular-nums ${realisasiLen >= 50 ? 'pk-badge-success' : 'pk-badge-neutral'}`}>
+                                                {realisasiLen} / 50 karakter
+                                            </span>
+                                        </div>
+
+                                        <textarea
+                                            rows={4}
+                                            className={`form-control mb-2 ${errors.realisasi || errors.cleaned_realisasi || realisasiClientError ? 'is-invalid' : ''}`}
+                                            value={realisasiText}
+                                            onChange={(e) => {
+                                                setRealisasiText(e.target.value);
+                                                if (realisasiClientError) setRealisasiClientError(null);
+                                            }}
+                                            placeholder="Ringkas hasil pekerjaan yang telah Anda selesaikan hari ini..."
+                                            required
+                                        />
+                                        <div className="pk-progress-track mb-2">
+                                            <div
+                                                className={`pk-progress-fill ${realisasiLen >= 50 ? 'is-success' : ''}`}
+                                                style={{ width: `${realisasiPercent}%` }}
+                                            />
+                                        </div>
+                                        {(errors.realisasi || errors.cleaned_realisasi || realisasiClientError) && (
+                                            <div className="invalid-feedback d-block mb-2">
+                                                {errors.realisasi || errors.cleaned_realisasi || realisasiClientError}
+                                            </div>
+                                        )}
+                                    </form>
+                                )}
                             </div>
 
-                            <button type="submit" className="btn pk-btn-primary w-100 py-2 mt-2" disabled={submitting}>
-                                {submitting ? 'Menyimpan Realisasi...' : 'Simpan Realisasi Kerja'}
-                            </button>
-                        </form>
+                            {hasSavedRealisasi && !editingRealisasi ? (
+                                <div className="d-flex gap-2 mt-3">
+                                    <button
+                                        type="button"
+                                        className="btn pk-btn-ghost flex-grow-1 py-2 d-inline-flex align-items-center justify-content-center gap-2"
+                                        onClick={() => setEditingRealisasi(true)}
+                                    >
+                                        <Pencil size={14} /> Edit Realisasi Kerja
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn pk-btn-primary py-2 px-3 d-inline-flex align-items-center justify-content-center gap-2"
+                                        onClick={() => setDetailTarget(todayAttendance)}
+                                    >
+                                        <Eye size={14} /> Lihat Detail
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="d-flex gap-2 mt-2">
+                                    {hasSavedRealisasi && (
+                                        <button
+                                            type="button"
+                                            className="btn pk-btn-ghost py-2 px-3"
+                                            onClick={() => {
+                                                setRealisasiText(todayAttendance.activity?.realisasi_description || '');
+                                                setRealisasiClientError(null);
+                                                setEditingRealisasi(false);
+                                            }}
+                                            disabled={submitting}
+                                        >
+                                            Batal
+                                        </button>
+                                    )}
+                                    <button
+                                        type="submit"
+                                        form="pk-realisasi-form"
+                                        className="btn pk-btn-primary flex-grow-1 py-2"
+                                        disabled={submitting}
+                                    >
+                                        {submitting
+                                            ? 'Menyimpan Realisasi...'
+                                            : hasSavedRealisasi
+                                            ? 'Perbarui Realisasi Kerja'
+                                            : 'Simpan Realisasi Kerja'}
+                                    </button>
+                                </div>
+                            )}
+                        </div>
                     )}
                 </div>
 
                 {/* Panel Kanan: Peta OpenStreetMap */}
                 <div className="col-12 col-xl-6">
-                    <OsmLocationCard offices={officeLocations} onLocationReady={setGpsPayload} />
+                    <OsmLocationCard
+                        ref={osmRef}
+                        offices={officeLocations}
+                        onLocationReady={handleLocationReady}
+                        maxAccuracyMeters={maxAccuracyMeters}
+                    />
                 </div>
             </div>
 
@@ -902,15 +1170,19 @@ export default function WorkTime({
                                 type="button"
                                 className="btn pk-btn-primary py-2 d-flex align-items-center justify-content-center gap-2"
                                 onClick={handleOpenOvertimeModal}
-                                disabled={submitting || !gpsPayload || gpsPayload.predicted_work_type !== 'WFO' || !isFaceReady}
+                                disabled={submitting || refreshingGps || !gpsPayload || !isGpsAccuracyOk || gpsPayload.predicted_work_type !== 'WFO' || !isFaceReady}
                             >
                                 <ScanFace size={16} />
                                 {!gpsPayload
                                     ? 'Menunggu Lokasi GPS...'
+                                    : !isGpsAccuracyOk
+                                    ? 'Akurasi GPS Belum Memenuhi Syarat'
                                     : gpsPayload.predicted_work_type !== 'WFO'
                                     ? 'Wajib Berada di Kantor (WFO) untuk Lembur'
                                     : !isFaceReady
-                                    ? 'Wajah Belum Terdaftar HRD/Admin'
+                                    ? user?.face_driver_mismatch
+                                        ? 'Perlu Daftar Ulang Wajah'
+                                        : 'Wajah Belum Terdaftar HRD/Admin'
                                     : todayAttendance && !todayAttendance.clock_out_at && !todayAttendance.missed_clock_out
                                     ? 'Akhiri Reguler & Mulai Lembur WFO (1x Scan Wajah)'
                                     : 'Mulai Presensi Lembur WFO (1x Scan Wajah)'}
@@ -933,30 +1205,52 @@ export default function WorkTime({
                             </div>
 
                             <div>
-                                <label className="form-label small fw-semibold mb-1">
-                                    Realisasi Hasil Lembur (min 20 karakter bersih)
-                                </label>
+                                <div className="d-flex justify-content-between align-items-center mb-1">
+                                    <label className="form-label small fw-semibold mb-0">
+                                        Realisasi Hasil Lembur (min 20 karakter bersih)
+                                    </label>
+                                    <span className={`pk-badge-soft tabular-nums ${overtimeRealisasiLen >= 20 ? 'pk-badge-success' : 'pk-badge-neutral'}`}>
+                                        {overtimeRealisasiLen} / 20 karakter
+                                    </span>
+                                </div>
                                 <textarea
                                     rows={3}
-                                    className={`form-control ${errors.realisasi ? 'is-invalid' : ''}`}
+                                    className={`form-control mb-2 ${errors.overtime_realisasi || overtimeRealisasiClientError ? 'is-invalid' : ''}`}
                                     value={overtimeRealisasi}
-                                    onChange={(e) => setOvertimeRealisasi(e.target.value)}
+                                    onChange={(e) => {
+                                        setOvertimeRealisasi(e.target.value);
+                                        if (overtimeRealisasiClientError) setOvertimeRealisasiClientError(null);
+                                    }}
                                     placeholder="Ringkas hasil pekerjaan yang telah diselesaikan selama lembur di kantor..."
                                     required
                                 />
-                                {errors.realisasi && <div className="invalid-feedback d-block">{errors.realisasi}</div>}
+                                <div className="pk-progress-track mb-2">
+                                    <div
+                                        className={`pk-progress-fill ${overtimeRealisasiLen >= 20 ? 'is-success' : ''}`}
+                                        style={{ width: `${overtimeRealisasiPercent}%` }}
+                                    />
+                                </div>
+                                {(errors.overtime_realisasi || overtimeRealisasiClientError) && (
+                                    <div className="invalid-feedback d-block">
+                                        {errors.overtime_realisasi || overtimeRealisasiClientError}
+                                    </div>
+                                )}
                             </div>
 
                             <button
                                 type="submit"
                                 className="btn btn-danger py-2 d-flex align-items-center justify-content-center gap-2 fw-semibold"
-                                disabled={submitting || !gpsPayload || gpsPayload.predicted_work_type !== 'WFO'}
+                                disabled={submitting || refreshingGps || !gpsPayload || !isGpsAccuracyOk || gpsPayload.predicted_work_type !== 'WFO'}
                             >
                                 <Square size={16} />
                                 {!gpsPayload
                                     ? 'Menunggu Lokasi GPS...'
+                                    : !isGpsAccuracyOk
+                                    ? 'Akurasi GPS Belum Memenuhi Syarat'
                                     : gpsPayload.predicted_work_type !== 'WFO'
                                     ? 'Clock-Out Lembur Wajib di Area WFO Kantor'
+                                    : refreshingGps
+                                    ? 'Memperbarui Lokasi GPS...'
                                     : submitting
                                     ? 'Menyimpan...'
                                     : 'Selesai Lembur (Clock-Out WFO)'}
@@ -1135,6 +1429,38 @@ export default function WorkTime({
                         </div>
 
                         {errors.face && <div className="pk-banner pk-banner-danger mb-3">{errors.face}</div>}
+                        {(modalGpsError || errors.location) && (
+                            <div className="pk-banner pk-banner-danger mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <span style={{ fontSize: '0.82rem' }}>{modalGpsError || errors.location}</span>
+                                <button
+                                    type="button"
+                                    className="btn pk-btn-ghost btn-sm d-inline-flex align-items-center gap-1"
+                                    onClick={() => void handleManualRefreshInModal()}
+                                    disabled={refreshingGps || submitting}
+                                >
+                                    <RefreshCw size={13} className={refreshingGps ? 'spin' : ''} />
+                                    {refreshingGps ? 'Memindai...' : 'Ambil Ulang Lokasi'}
+                                </button>
+                            </div>
+                        )}
+                        {errors.general && (
+                            <div className="pk-banner pk-banner-danger mb-3" style={{ fontSize: '0.82rem' }}>
+                                {errors.general}
+                            </div>
+                        )}
+                        {(errors.activity || errors.cleaned_plan) && (
+                            <div className="pk-banner pk-banner-warning mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <span style={{ fontSize: '0.82rem' }}>{errors.activity || errors.cleaned_plan}</span>
+                                <button
+                                    type="button"
+                                    className="btn pk-btn-ghost btn-sm"
+                                    onClick={closeFaceModal}
+                                    disabled={submitting}
+                                >
+                                    Perbaiki Rencana Kerja
+                                </button>
+                            </div>
+                        )}
 
                         <FaceScannerWidget embedded title="" onCaptured={setFaceCapture} />
 
@@ -1143,18 +1469,20 @@ export default function WorkTime({
                                 type="button"
                                 className="btn pk-btn-ghost px-3"
                                 onClick={closeFaceModal}
-                                disabled={submitting}
+                                disabled={submitting || refreshingGps}
                             >
                                 Batal
                             </button>
                             <button
                                 type="button"
                                 className="btn pk-btn-primary d-inline-flex align-items-center gap-2 px-4"
-                                onClick={handleConfirmClockIn}
-                                disabled={!faceCapture || submitting}
+                                onClick={() => void handleConfirmClockIn()}
+                                disabled={!faceCapture || submitting || refreshingGps}
                             >
                                 <Play size={15} />
-                                {submitting
+                                {refreshingGps
+                                    ? 'Memperbarui Lokasi GPS...'
+                                    : submitting
                                     ? 'Memproses...'
                                     : !faceCapture
                                     ? 'Pindai Wajah Dulu'

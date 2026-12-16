@@ -185,7 +185,7 @@ export default function OvertimeManage({
                                     className={assignForm.errors.user_id ? 'border-danger' : ''}
                                     ariaLabel="Pilih Karyawan"
                                 />
-                                {assignForm.errors.user_id && <div className="invalid-feedback">{assignForm.errors.user_id}</div>}
+                                {assignForm.errors.user_id && <div className="invalid-feedback d-block">{assignForm.errors.user_id}</div>}
                             </div>
 
                             <div>
@@ -228,7 +228,12 @@ export default function OvertimeManage({
                             </div>
 
                             <div>
-                                <label className="form-label small fw-semibold mb-1">Instruksi Pekerjaan Lembur</label>
+                                <div className="d-flex justify-content-between align-items-center mb-1">
+                                    <label className="form-label small fw-semibold mb-0">Instruksi Pekerjaan Lembur</label>
+                                    <span className="tabular-nums" style={{ fontSize: '0.72rem', color: 'var(--pk-muted)' }}>
+                                        {assignForm.data.reason.replace(/\s+/g, ' ').trim().length} / min 15 kar
+                                    </span>
+                                </div>
                                 <textarea
                                     rows={3}
                                     className={`form-control form-control-sm ${assignForm.errors.reason ? 'is-invalid' : ''}`}
@@ -237,7 +242,9 @@ export default function OvertimeManage({
                                     placeholder="Tugas lembur yang harus diselesaikan di kantor..."
                                     required
                                 />
-                                {assignForm.errors.reason && <div className="invalid-feedback">{assignForm.errors.reason}</div>}
+                                {assignForm.errors.reason && (
+                                    <div className="invalid-feedback d-block">{assignForm.errors.reason}</div>
+                                )}
                             </div>
 
                             <button type="submit" className="btn pk-btn-primary btn-sm py-2" disabled={assignForm.processing}>

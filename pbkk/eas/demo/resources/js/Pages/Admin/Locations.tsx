@@ -119,23 +119,25 @@ export default function AdminLocations({ locations }: { locations: OfficeLocatio
                                 <label className="form-label small fw-semibold mb-1">Nama Kantor / Cabang</label>
                                 <input
                                     type="text"
-                                    className="form-control form-control-sm"
+                                    className={`form-control form-control-sm ${form.errors.name ? 'is-invalid' : ''}`}
                                     placeholder="Contoh: Kantor Cabang Surabaya Barat"
                                     value={form.data.name}
                                     onChange={(e) => form.setData('name', e.target.value)}
                                     required
                                 />
+                                {form.errors.name && <div className="invalid-feedback">{form.errors.name}</div>}
                             </div>
                             <div>
                                 <label className="form-label small fw-semibold mb-1">Alamat Lengkap</label>
                                 <input
                                     type="text"
-                                    className="form-control form-control-sm"
+                                    className={`form-control form-control-sm ${form.errors.address ? 'is-invalid' : ''}`}
                                     placeholder="Jl. Raya Darmo No. 12, Surabaya"
                                     value={form.data.address}
                                     onChange={(e) => form.setData('address', e.target.value)}
                                     required
                                 />
+                                {form.errors.address && <div className="invalid-feedback">{form.errors.address}</div>}
                             </div>
                             <div className="row g-2">
                                 <div className="col-6">
@@ -143,22 +145,24 @@ export default function AdminLocations({ locations }: { locations: OfficeLocatio
                                     <input
                                         type="number"
                                         step="0.0000001"
-                                        className="form-control form-control-sm tabular-nums"
+                                        className={`form-control form-control-sm tabular-nums ${form.errors.latitude ? 'is-invalid' : ''}`}
                                         value={form.data.latitude}
                                         onChange={(e) => form.setData('latitude', Number(e.target.value))}
                                         required
                                     />
+                                    {form.errors.latitude && <div className="invalid-feedback">{form.errors.latitude}</div>}
                                 </div>
                                 <div className="col-6">
                                     <label className="form-label small fw-semibold mb-1">Longitude</label>
                                     <input
                                         type="number"
                                         step="0.0000001"
-                                        className="form-control form-control-sm tabular-nums"
+                                        className={`form-control form-control-sm tabular-nums ${form.errors.longitude ? 'is-invalid' : ''}`}
                                         value={form.data.longitude}
                                         onChange={(e) => form.setData('longitude', Number(e.target.value))}
                                         required
                                     />
+                                    {form.errors.longitude && <div className="invalid-feedback">{form.errors.longitude}</div>}
                                 </div>
                             </div>
 
@@ -182,20 +186,22 @@ export default function AdminLocations({ locations }: { locations: OfficeLocatio
                                             type="number"
                                             min={25}
                                             max={5000}
-                                            className="form-control form-control-sm tabular-nums"
+                                            className={`form-control form-control-sm tabular-nums ${form.errors.radius_meters ? 'is-invalid' : ''}`}
                                             value={form.data.radius_meters}
                                             onChange={(e) => form.setData('radius_meters', Number(e.target.value))}
                                             required
                                         />
+                                        {form.errors.radius_meters && <div className="invalid-feedback">{form.errors.radius_meters}</div>}
                                     </div>
                                     <div className="col-6">
                                         <input
                                             type="text"
-                                            className="form-control form-control-sm"
+                                            className={`form-control form-control-sm ${form.errors.allowed_ip_prefix ? 'is-invalid' : ''}`}
                                             placeholder="IP Prefix (opsional, mis. 10.)"
                                             value={form.data.allowed_ip_prefix}
                                             onChange={(e) => form.setData('allowed_ip_prefix', e.target.value)}
                                         />
+                                        {form.errors.allowed_ip_prefix && <div className="invalid-feedback">{form.errors.allowed_ip_prefix}</div>}
                                     </div>
                                 </div>
                             </div>

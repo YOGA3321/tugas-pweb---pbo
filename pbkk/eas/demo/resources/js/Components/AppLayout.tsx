@@ -77,14 +77,14 @@ export default function AppLayout({ title, subtitle, activePath, children }: Pro
         applyThemeAttributes(mode, acc);
     }, [user?.theme_preference?.mode, user?.theme_preference?.accent]);
 
-    const flashKey = `${flash?.success || ''}|${flash?.error || ''}`;
+    const flashKey = `${flash?.id || ''}|${flash?.success || ''}|${flash?.error || ''}`;
 
     useEffect(() => {
         setDismissedFlash(null);
         if (!flash?.success && !flash?.error) return;
         const timer = setTimeout(() => setDismissedFlash(flashKey), 5500);
         return () => clearTimeout(timer);
-    }, [flashKey, flash?.success, flash?.error]);
+    }, [flashKey, flash?.id, flash?.success, flash?.error]);
 
     const toggleQuickTheme = () => {
         const nextMode: ThemeMode = themeMode === 'dark' ? 'light' : 'dark';

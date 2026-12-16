@@ -23,6 +23,27 @@ class FaceRecognitionService
         return (float) config('services.azure_face.max_distance', 0.48);
     }
 
+    /**
+     * Memastikan data biometrik tersimpan kompatibel dengan driver aktif saat ini ('browser' vs 'azure').
+     */
+    public function isReadyForActiveDriver(?UserFaceData $faceData): bool
+    {
+        if (! $faceData || $faceData->status !== 'scanned') {
+            return false;
+        }
+
+        if ($this->activeDriver() === 'azure') {
+            return (bool) ($faceData->image_path && Storage::disk('local')->exists($faceData->image_path));
+        }
+
+        return $faceData->getDescriptorVector() !== null;
+    }
+
+    public function hasDriverMismatch(?UserFaceData $faceData): bool
+    {
+        return (bool) ($faceData && $faceData->status === 'scanned' && ! $this->isReadyForActiveDriver($faceData));
+    }
+
     public function enroll(User $user, ?array $descriptor, ?string $snapshotBase64, ?float $qualityScore = null): UserFaceData
     {
         $driver = $this->activeDriver();
@@ -119,7 +140,12 @@ class FaceRecognitionService
 
         if ($this->activeDriver() === 'browser') {
             $enrolled = $faceData->getDescriptorVector();
-            if (! $enrolled || ! is_array($liveDescriptor) || count($liveDescriptor) !== 128) {
+            if (! $enrolled) {
+                throw ValidationException::withMessages([
+                    'face' => 'Data wajah Anda terdaftar pada mode sebelumnya tanpa vektor 128D. Hubungi HRD/Admin untuk pendaftaran ulang wajah.',
+                ]);
+            }
+            if (! is_array($liveDescriptor) || count($liveDescriptor) !== 128) {
                 throw ValidationException::withMessages([
                     'face' => 'Wajah belum terdeteksi kamera dengan benar. Silakan ulangi pemindaian wajah.',
                 ]);

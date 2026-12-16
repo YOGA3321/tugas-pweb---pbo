@@ -1278,6 +1278,12 @@ h1, h2, h3, h4, h5, h6,
     color: var(--pk-text);
 }
 
+.pk-banner-success {
+    background-color: var(--pk-success-soft);
+    border-color: rgba(22, 163, 74, 0.28);
+    color: var(--pk-text);
+}
+
 /* Responsive adjustments */
 @media (max-width: 991.98px) {
     .pk-sidebar {

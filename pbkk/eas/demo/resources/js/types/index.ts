@@ -46,6 +46,7 @@ export interface AuthUser {
     role: Role | null;
     department: Department | null;
     has_face_data: boolean;
+    face_driver_mismatch?: boolean;
     theme_preference: ThemePreference;
 }
 
@@ -150,6 +151,7 @@ export interface SharedPageProps {
     };
     availablePermissions: Record<string, string>;
     flash: {
+        id?: string | null;
         success?: string | null;
         error?: string | null;
     };
