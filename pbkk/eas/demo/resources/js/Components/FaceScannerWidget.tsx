@@ -8,17 +8,21 @@ interface Props {
     title?: string;
     onCaptured: (result: CapturedFaceResult | null) => void;
     embedded?: boolean;
+    autoStart?: boolean;
 }
 
 export default function FaceScannerWidget({
     title = 'Verifikasi Wajah Live (Face Recognition)',
     onCaptured,
     embedded = false,
+    autoStart = true,
 }: Props) {
     const { faceDriver } = usePage<SharedPageProps>().props;
     const isAzureDriver = faceDriver === 'azure';
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const streamRef = useRef<MediaStream | null>(null);
+    const mountedRef = useRef(true);
+    const startingRef = useRef(false);
 
     const [cameraActive, setCameraActive] = useState(false);
     const [loadingModel, setLoadingModel] = useState(false);
@@ -35,6 +39,8 @@ export default function FaceScannerWidget({
     }, []);
 
     const startCamera = useCallback(async () => {
+        if (startingRef.current || streamRef.current) return;
+        startingRef.current = true;
         setErrorMsg(null);
         setLoadingModel(true);
 
@@ -42,30 +48,50 @@ export default function FaceScannerWidget({
             if (!isAzureDriver) {
                 await ensureFaceModelsLoaded();
             }
+            if (!mountedRef.current) return;
+
             const stream = await navigator.mediaDevices.getUserMedia({
                 video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
                 audio: false,
             });
+            if (!mountedRef.current) {
+                stream.getTracks().forEach((t) => t.stop());
+                return;
+            }
             streamRef.current = stream;
             if (videoRef.current) {
                 videoRef.current.srcObject = stream;
                 await videoRef.current.play();
             }
-            setCameraActive(true);
+            if (mountedRef.current) {
+                setCameraActive(true);
+            }
         } catch (err: unknown) {
-            setErrorMsg(
-                err instanceof Error
-                    ? `Kamera tidak dapat diakses (${err.message}). Izinkan akses kamera di browser.`
-                    : 'Kamera gagal diakses.'
-            );
+            if (mountedRef.current) {
+                setErrorMsg(
+                    err instanceof Error
+                        ? `Kamera tidak dapat diakses (${err.message}). Izinkan akses kamera di browser.`
+                        : 'Kamera gagal diakses.'
+                );
+            }
         } finally {
-            setLoadingModel(false);
+            startingRef.current = false;
+            if (mountedRef.current) {
+                setLoadingModel(false);
+            }
         }
     }, [isAzureDriver]);
 
     useEffect(() => {
-        return () => stopCamera();
-    }, [stopCamera]);
+        mountedRef.current = true;
+        if (autoStart) {
+            void startCamera();
+        }
+        return () => {
+            mountedRef.current = false;
+            stopCamera();
+        };
+    }, [autoStart, startCamera, stopCamera]);
 
     const handleCapture = async () => {
         if (!videoRef.current) return;
@@ -212,9 +238,15 @@ export default function FaceScannerWidget({
                                 >
                                     <VideoOff size={28} className="opacity-75" />
                                 </div>
-                                <div className="fw-semibold mb-1">Pemindai Wajah Siaga</div>
+                                <div className="fw-semibold mb-1">
+                                    {loadingModel ? 'Menyalakan Kamera Otomatis...' : 'Kamera Belum Aktif'}
+                                </div>
                                 <div className="small mb-3" style={{ color: 'rgba(226, 232, 240, 0.72)', maxWidth: 280 }}>
-                                    Aktifkan kamera untuk memindai biometrik wajah 128-dimensi secara instan.
+                                    {loadingModel
+                                        ? isAzureDriver
+                                            ? 'Menghubungkan stream kamera untuk verifikasi Azure Face AI...'
+                                            : 'Menyiapkan stream kamera & model biometrik 128D...'
+                                        : 'Izinkan akses kamera pada browser lalu klik tombol di bawah untuk mengaktifkan ulang.'}
                                 </div>
                                 <button
                                     type="button"
@@ -223,7 +255,7 @@ export default function FaceScannerWidget({
                                     disabled={loadingModel}
                                 >
                                     <Sparkles size={15} />
-                                    {loadingModel ? 'Memuat Model AI...' : 'Aktifkan Kamera Wajah'}
+                                    {loadingModel ? 'Menyalakan Kamera...' : 'Aktifkan Ulang Kamera'}
                                 </button>
                             </div>
                         )}
@@ -237,7 +269,11 @@ export default function FaceScannerWidget({
                             disabled={processing}
                         >
                             <Camera size={16} />
-                            {processing ? 'Menganalisis Vektor Wajah 128D...' : 'Pindai & Kunci Wajah'}
+                            {processing
+                                ? isAzureDriver
+                                    ? 'Memproses Foto Wajah...'
+                                    : 'Menganalisis Vektor Wajah 128D...'
+                                : 'Pindai & Kunci Wajah'}
                         </button>
                     )}
                 </div>

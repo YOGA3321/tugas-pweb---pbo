@@ -6,6 +6,7 @@ use App\Models\AttendanceAuditLog;
 use App\Models\User;
 use App\Services\FaceRecognitionService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
 class FaceController extends Controller
@@ -22,7 +23,7 @@ class FaceController extends Controller
             $manageableUsers = User::with([
                 'role:id,name,slug',
                 'department:id,name',
-                'faceData:id,user_id,status,driver,quality_score,last_scanned_at,face_descriptor',
+                'faceData:id,user_id,status,driver,image_path,quality_score,last_scanned_at,face_descriptor',
             ])
                 ->orderBy('name')
                 ->get()
@@ -34,13 +35,7 @@ class FaceController extends Controller
                     'position' => $u->position,
                     'role_name' => $u->role?->name,
                     'department_name' => $u->department?->name,
-                    'face_data' => $u->faceData ? [
-                        'status' => $u->faceData->status,
-                        'driver' => $u->faceData->driver,
-                        'quality_score' => $u->faceData->quality_score,
-                        'last_scanned_at' => $u->faceData->last_scanned_at?->format('d M Y H:i'),
-                        'descriptor_length' => count($u->faceData->getDescriptorVector() ?? []),
-                    ] : null,
+                    'face_data' => $faceService->summarizeForFrontend($u->faceData),
                 ])
                 ->values()
                 ->all();
@@ -52,13 +47,7 @@ class FaceController extends Controller
         }
 
         return Inertia::render('Face/Index', [
-            'faceData' => $authUser->faceData ? [
-                'status' => $authUser->faceData->status,
-                'driver' => $authUser->faceData->driver,
-                'quality_score' => $authUser->faceData->quality_score,
-                'last_scanned_at' => $authUser->faceData->last_scanned_at?->format('d M Y H:i'),
-                'descriptor_length' => count($authUser->faceData->getDescriptorVector() ?? []),
-            ] : null,
+            'faceData' => $faceService->summarizeForFrontend($authUser->faceData),
             'activeDriver' => $faceService->activeDriver(),
             'canEnrollOthers' => $canEnrollOthers,
             'manageableUsers' => $manageableUsers,
@@ -130,5 +119,34 @@ class FaceController extends Controller
         AttendanceAuditLog::record($request->user()->id, 'face.reset', "Mereset & menghapus foto wajah milik {$user->name}");
 
         return back()->with('success', "Data dan file foto wajah milik {$user->name} telah dihapus. HRD/Admin perlu mendaftarkan ulang.");
+    }
+
+    public function photo(Request $request, User $user)
+    {
+        $actor = $request->user();
+        abort_unless(
+            $actor->id === $user->id || $actor->hasPermission('admin.users'),
+            403,
+            'Anda tidak berwenang mengakses foto biometrik karyawan lain.'
+        );
+
+        $faceData = $user->faceData;
+        abort_if(
+            ! $faceData || ! $faceData->image_path || ! Storage::disk('local')->exists($faceData->image_path),
+            404,
+            'Foto wajah belum tersimpan di server.'
+        );
+
+        $ext = strtolower(pathinfo($faceData->image_path, PATHINFO_EXTENSION));
+        $mime = match ($ext) {
+            'webp' => 'image/webp',
+            'png' => 'image/png',
+            default => 'image/jpeg',
+        };
+
+        return response(Storage::disk('local')->get($faceData->image_path), 200, [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
     }
 }

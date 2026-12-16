@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
-import { CheckCircle2, Cpu, ScanFace, ShieldAlert, ShieldCheck, UserCheck, Users } from 'lucide-react';
+import { CheckCircle2, Cpu, Eye, ScanFace, ShieldAlert, ShieldCheck, UserCheck, Users, X } from 'lucide-react';
 import AppLayout from '@/Components/AppLayout';
 import FaceScannerWidget from '@/Components/FaceScannerWidget';
 import SearchableSelect, { type SearchableOption } from '@/Components/SearchableSelect';
@@ -13,6 +13,7 @@ interface FaceSummary {
     quality_score: number | null;
     last_scanned_at: string | null;
     descriptor_length: number;
+    photo_url?: string | null;
 }
 
 interface ManageableUser {
@@ -45,6 +46,7 @@ export default function FaceIndex({
     const [capture, setCapture] = useState<CapturedFaceResult | null>(null);
     const [targetUserId, setTargetUserId] = useState<number>(initialTargetUserId || auth.user?.id || 0);
     const [saving, setSaving] = useState(false);
+    const [zoomedPhotoUrl, setZoomedPhotoUrl] = useState<string | null>(null);
 
     const selectedTarget = useMemo(
         () => manageableUsers.find((u) => u.id === targetUserId) || null,
@@ -120,7 +122,7 @@ export default function FaceIndex({
             title={pageTitle}
             subtitle={
                 canEnrollOthers
-                    ? 'Daftarkan, perbarui, dan uji data biometrik wajah 128D karyawan'
+                    ? 'Daftarkan, perbarui, dan uji data biometrik wajah karyawan'
                     : 'Uji kecocokan wajah Anda terhadap profil biometrik yang terdaftar'
             }
             activePath="/face"
@@ -172,7 +174,9 @@ export default function FaceIndex({
                                 </span>
                             </div>
                             <div className="pk-kpi-value text-uppercase">{activeDriver}</div>
-                            <div style={{ fontSize: '0.75rem', color: 'var(--pk-muted)' }}>FaceAPI 128D Vector Matching</div>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--pk-muted)' }}>
+                                {activeDriver === 'azure' ? 'Azure Cognitive Services 1-to-1' : 'FaceAPI 128D Vector Matching'}
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -244,7 +248,10 @@ export default function FaceIndex({
                                 <span style={{ color: 'var(--pk-muted)' }}>Status Biometrik</span>
                                 {displayedFaceData?.status === 'scanned' ? (
                                     <span className="pk-badge-soft pk-badge-success">
-                                        <CheckCircle2 size={13} /> Terdaftar ({displayedFaceData.descriptor_length}D)
+                                        <CheckCircle2 size={13} />{' '}
+                                        {displayedFaceData.driver === 'azure'
+                                            ? 'Terdaftar (Azure AI)'
+                                            : `Terdaftar (${displayedFaceData.descriptor_length}D)`}
                                     </span>
                                 ) : (
                                     <span className="pk-badge-soft pk-badge-danger">Belum Terdaftar</span>
@@ -259,6 +266,92 @@ export default function FaceIndex({
                             <div className="d-flex justify-content-between align-items-center">
                                 <span style={{ color: 'var(--pk-muted)' }}>Terakhir Diperbarui</span>
                                 <strong className="tabular-nums">{displayedFaceData?.last_scanned_at || '-'}</strong>
+                            </div>
+                        </div>
+
+                        {/* Foto Wajah Terdaftar sebagai Pembanding */}
+                        <div
+                            className="p-3 rounded-3 mb-3"
+                            style={{ background: 'var(--pk-surface-subtle)', border: '1px solid var(--pk-border)' }}
+                        >
+                            <div className="d-flex justify-content-between align-items-center mb-2">
+                                <span className="small fw-semibold">Foto Wajah Pembanding</span>
+                                {displayedFaceData?.photo_url && (
+                                    <button
+                                        type="button"
+                                        className="btn btn-link btn-sm p-0 text-decoration-none d-inline-flex align-items-center gap-1"
+                                        style={{ fontSize: '0.75rem' }}
+                                        onClick={() => setZoomedPhotoUrl(displayedFaceData.photo_url || null)}
+                                    >
+                                        <Eye size={13} /> Perbesar
+                                    </button>
+                                )}
+                            </div>
+
+                            <div className="row g-2">
+                                <div className={capture?.snapshotBase64 ? 'col-6' : 'col-12'}>
+                                    <div style={{ fontSize: '0.72rem', color: 'var(--pk-muted)' }} className="mb-1">
+                                        Foto Terdaftar (Server)
+                                    </div>
+                                    {displayedFaceData?.photo_url ? (
+                                        <button
+                                            type="button"
+                                            className="p-0 border-0 bg-transparent w-100 rounded-3 overflow-hidden d-block"
+                                            style={{
+                                                aspectRatio: '4 / 3',
+                                                background: '#0b1220',
+                                                border: '1px solid var(--pk-border)',
+                                                cursor: 'pointer',
+                                            }}
+                                            onClick={() => setZoomedPhotoUrl(displayedFaceData.photo_url || null)}
+                                        >
+                                            <img
+                                                src={displayedFaceData.photo_url}
+                                                alt="Foto Wajah Terdaftar"
+                                                className="w-100 h-100"
+                                                style={{ objectFit: 'cover' }}
+                                            />
+                                        </button>
+                                    ) : (
+                                        <div
+                                            className="rounded-3 d-flex flex-column align-items-center justify-content-center text-center p-2"
+                                            style={{
+                                                aspectRatio: '4 / 3',
+                                                border: '1px dashed var(--pk-border)',
+                                                color: 'var(--pk-muted)',
+                                                fontSize: '0.76rem',
+                                            }}
+                                        >
+                                            <ScanFace size={22} className="mb-1 opacity-50" />
+                                            {displayedFaceData?.status === 'scanned'
+                                                ? 'File foto belum tersimpan di server'
+                                                : 'Belum ada foto wajah tersimpan'}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {capture?.snapshotBase64 && (
+                                    <div className="col-6">
+                                        <div style={{ fontSize: '0.72rem', color: 'var(--pk-muted)' }} className="mb-1">
+                                            Hasil Scan Kamera
+                                        </div>
+                                        <div
+                                            className="rounded-3 overflow-hidden"
+                                            style={{
+                                                aspectRatio: '4 / 3',
+                                                background: '#0b1220',
+                                                border: '1px solid var(--pk-accent)',
+                                            }}
+                                        >
+                                            <img
+                                                src={capture.snapshotBase64}
+                                                alt="Hasil Scan Live"
+                                                className="w-100 h-100"
+                                                style={{ objectFit: 'cover' }}
+                                            />
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
 
@@ -308,6 +401,34 @@ export default function FaceIndex({
                     </div>
                 </div>
             </div>
+
+            {zoomedPhotoUrl && (
+                <div
+                    className="modal d-block"
+                    style={{ backgroundColor: 'rgba(9, 9, 11, 0.7)', zIndex: 1060 }}
+                    onClick={() => setZoomedPhotoUrl(null)}
+                >
+                    <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-content pk-card border-0 p-3">
+                            <div className="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom">
+                                <span className="fw-bold small">
+                                    Foto Wajah Pembanding: {canEnrollOthers ? selectedTarget?.name : auth.user?.name}
+                                </span>
+                                <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-secondary"
+                                    onClick={() => setZoomedPhotoUrl(null)}
+                                >
+                                    <X size={14} />
+                                </button>
+                            </div>
+                            <div className="rounded-3 overflow-hidden" style={{ background: '#0b1220' }}>
+                                <img src={zoomedPhotoUrl} alt="Foto Wajah Terdaftar" className="w-100" style={{ objectFit: 'contain', maxHeight: 420 }} />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </AppLayout>
     );
 }

@@ -9,6 +9,7 @@ use App\Models\OfficeLocation;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserLeaveQuota;
+use App\Services\FaceRecognitionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -17,12 +18,21 @@ use Inertia\Inertia;
 
 class AdminController extends Controller
 {
-    public function users()
+    public function users(FaceRecognitionService $faceService)
     {
+        $users = User::with(['role', 'department', 'faceData:id,user_id,status,driver,image_path,quality_score,last_scanned_at'])
+            ->orderBy('id')
+            ->get()
+            ->each(function (User $u) use ($faceService) {
+                if ($u->faceData) {
+                    $u->faceData->setAttribute('photo_url', $faceService->resolvePhotoUrl($u->faceData));
+                    $u->faceData->setAttribute('last_scanned_human', $u->faceData->last_scanned_at?->format('d M Y H:i'));
+                    $u->faceData->makeHidden(['image_path']);
+                }
+            });
+
         return Inertia::render('Admin/Users', [
-            'users' => User::with(['role', 'department', 'faceData:id,user_id,status,last_scanned_at'])
-                ->orderBy('id')
-                ->get(),
+            'users' => $users,
             'roles' => Role::orderBy('id')->get(),
             'departments' => Department::orderBy('id')->get(),
         ]);

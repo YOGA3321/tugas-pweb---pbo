@@ -239,6 +239,42 @@ class FaceRecognitionService
     }
 
     /**
+     * Resolve authenticated photo endpoint if a stored biometric snapshot exists on private disk.
+     */
+    public function resolvePhotoUrl(?UserFaceData $faceData): ?string
+    {
+        if (! $faceData || ! $faceData->image_path || ! Storage::disk('local')->exists($faceData->image_path)) {
+            return null;
+        }
+
+        return route('face.photo', [
+            'user' => $faceData->user_id,
+            'v' => $faceData->last_scanned_at?->timestamp ?? 1,
+        ], false);
+    }
+
+    /**
+     * Summarize face enrollment metadata safely for frontend pages without leaking internal disk paths.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function summarizeForFrontend(?UserFaceData $faceData): ?array
+    {
+        if (! $faceData) {
+            return null;
+        }
+
+        return [
+            'status' => $faceData->status,
+            'driver' => $faceData->driver,
+            'quality_score' => $faceData->quality_score,
+            'last_scanned_at' => $faceData->last_scanned_at?->format('d M Y H:i'),
+            'descriptor_length' => count($faceData->getDescriptorVector() ?? []),
+            'photo_url' => $this->resolvePhotoUrl($faceData),
+        ];
+    }
+
+    /**
      * @param  float[]  $a
      * @param  float[]  $b
      */

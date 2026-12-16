@@ -507,5 +507,15 @@ class PresensiKuWorkflowTest extends TestCase
         $att = WorkAttendance::where('user_id', $staff->id)->latest('id')->firstOrFail();
         $this->assertNotNull($att->face_snapshot_path);
         Storage::disk('local')->assertExists($att->face_snapshot_path);
+
+        // 5. Endpoint aman /face/photo/{user}: pemilik & HRD boleh lihat, user lain tanpa izin ditolak 403
+        $supervisor = User::where('email', 'supervisor@presensiku.test')->firstOrFail();
+        $this->actingAs($staff)->get("/face/photo/{$staff->id}")
+            ->assertStatus(200)
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+        $this->actingAs($hrd)->get("/face/photo/{$staff->id}")
+            ->assertStatus(200);
+        $this->actingAs($supervisor)->get("/face/photo/{$staff->id}")
+            ->assertStatus(403);
     }
 }

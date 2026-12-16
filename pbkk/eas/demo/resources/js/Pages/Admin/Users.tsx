@@ -17,7 +17,13 @@ interface UserRow {
     department_id: number | null;
     role?: Role;
     department?: Department;
-    face_data?: { status: string } | null;
+    face_data?: {
+        status: string;
+        driver?: string;
+        photo_url?: string | null;
+        quality_score?: number | null;
+        last_scanned_human?: string | null;
+    } | null;
 }
 
 function getInitials(name: string): string {
@@ -41,6 +47,7 @@ export default function AdminUsers({
     const [showEditPassword, setShowEditPassword] = useState(false);
     const [editingUser, setEditingUser] = useState<UserRow | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
+    const [previewFaceUser, setPreviewFaceUser] = useState<UserRow | null>(null);
     const [deleting, setDeleting] = useState(false);
     const [search, setSearch] = useState('');
     const [faceFilter, setFaceFilter] = useState<'all' | 'enrolled' | 'missing'>('all');
@@ -417,9 +424,32 @@ export default function AdminUsers({
                                                 <tr key={u.id}>
                                                     <td>
                                                         <div className="d-flex align-items-center gap-2">
-                                                            <div className="pk-avatar" style={{ width: 34, height: 34 }}>
-                                                                {getInitials(u.name)}
-                                                            </div>
+                                                            {u.face_data?.photo_url ? (
+                                                                <button
+                                                                    type="button"
+                                                                    className="p-0 border-0 bg-transparent rounded-circle overflow-hidden flex-shrink-0"
+                                                                    style={{
+                                                                        width: 38,
+                                                                        height: 38,
+                                                                        border: '1.5px solid var(--pk-border)',
+                                                                        cursor: 'pointer',
+                                                                    }}
+                                                                    onClick={() => setPreviewFaceUser(u)}
+                                                                    title={`Lihat foto wajah terdaftar ${u.name}`}
+                                                                    aria-label={`Lihat foto wajah ${u.name}`}
+                                                                >
+                                                                    <img
+                                                                        src={u.face_data.photo_url}
+                                                                        alt={`Wajah ${u.name}`}
+                                                                        className="w-100 h-100"
+                                                                        style={{ objectFit: 'cover' }}
+                                                                    />
+                                                                </button>
+                                                            ) : (
+                                                                <div className="pk-avatar flex-shrink-0" style={{ width: 38, height: 38 }}>
+                                                                    {getInitials(u.name)}
+                                                                </div>
+                                                            )}
                                                             <div>
                                                                 <div className="fw-semibold d-flex align-items-center gap-1 flex-wrap">
                                                                     <span>{u.name}</span>
@@ -458,6 +488,17 @@ export default function AdminUsers({
                                                         {u.face_data?.status === 'scanned' ? (
                                                             <div className="d-flex flex-wrap align-items-center gap-1">
                                                                 <span className="pk-badge-soft pk-badge-success">Terdaftar</span>
+                                                                {u.face_data.photo_url && (
+                                                                    <button
+                                                                        type="button"
+                                                                        className="btn pk-btn-ghost btn-sm py-1 px-2 d-inline-flex align-items-center gap-1"
+                                                                        style={{ fontSize: '0.74rem' }}
+                                                                        onClick={() => setPreviewFaceUser(u)}
+                                                                        title={`Bandingkan foto wajah ${u.name}`}
+                                                                    >
+                                                                        <Eye size={12} /> Foto
+                                                                    </button>
+                                                                )}
                                                                 <Link
                                                                     href={`/face?user_id=${u.id}`}
                                                                     className="btn pk-btn-ghost btn-sm py-1 px-2"
@@ -530,7 +571,26 @@ export default function AdminUsers({
                     <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
                         <div className="modal-content pk-card border-0 p-3 p-md-4">
                             <div className="d-flex justify-content-between align-items-center pb-2 mb-3 border-bottom">
-                                <h3 className="h6 fw-bold mb-0">Edit Profil: {editingUser.name}</h3>
+                                <div className="d-flex align-items-center gap-2">
+                                    {editingUser.face_data?.photo_url ? (
+                                        <img
+                                            src={editingUser.face_data.photo_url}
+                                            alt={editingUser.name}
+                                            className="rounded-circle border"
+                                            style={{ width: 38, height: 38, objectFit: 'cover' }}
+                                        />
+                                    ) : (
+                                        <div className="pk-avatar" style={{ width: 38, height: 38 }}>
+                                            {getInitials(editingUser.name)}
+                                        </div>
+                                    )}
+                                    <div>
+                                        <h3 className="h6 fw-bold mb-0">Edit Profil: {editingUser.name}</h3>
+                                        <div style={{ fontSize: '0.72rem', color: 'var(--pk-muted)' }}>
+                                            {editingUser.face_data?.photo_url ? 'Foto wajah tersimpan tersedia sebagai pembanding' : 'Belum ada foto wajah tersimpan'}
+                                        </div>
+                                    </div>
+                                </div>
                                 <button
                                     type="button"
                                     className="btn btn-sm btn-outline-secondary"
@@ -663,6 +723,75 @@ export default function AdminUsers({
                                     </button>
                                 </div>
                             </form>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal Pratinjau Foto Wajah Pembanding */}
+            {previewFaceUser && previewFaceUser.face_data?.photo_url && (
+                <div
+                    className="modal d-block"
+                    style={{ backgroundColor: 'rgba(9, 9, 11, 0.65)', zIndex: 1060 }}
+                    onClick={() => setPreviewFaceUser(null)}
+                >
+                    <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-content pk-card border-0 p-3 p-md-4">
+                            <div className="d-flex justify-content-between align-items-start gap-2 pb-2 mb-3 border-bottom">
+                                <div>
+                                    <h3 className="h6 fw-bold mb-0">Foto Wajah Terdaftar</h3>
+                                    <div style={{ fontSize: '0.76rem', color: 'var(--pk-muted)' }}>
+                                        {previewFaceUser.name} · {previewFaceUser.employee_code}
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-secondary"
+                                    onClick={() => setPreviewFaceUser(null)}
+                                >
+                                    <X size={15} />
+                                </button>
+                            </div>
+                            <div
+                                className="rounded-3 overflow-hidden mb-3"
+                                style={{ background: '#0b1220', aspectRatio: '4 / 3', border: '1px solid var(--pk-border)' }}
+                            >
+                                <img
+                                    src={previewFaceUser.face_data.photo_url}
+                                    alt={`Foto Wajah ${previewFaceUser.name}`}
+                                    className="w-100 h-100"
+                                    style={{ objectFit: 'cover' }}
+                                />
+                            </div>
+                            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" style={{ fontSize: '0.78rem', color: 'var(--pk-muted)' }}>
+                                <span>
+                                    Skor kualitas:{' '}
+                                    <strong className="text-body tabular-nums">
+                                        {previewFaceUser.face_data.quality_score ? `${previewFaceUser.face_data.quality_score}%` : '-'}
+                                    </strong>
+                                </span>
+                                <span>
+                                    Scan:{' '}
+                                    <strong className="text-body tabular-nums">
+                                        {previewFaceUser.face_data.last_scanned_human || '-'}
+                                    </strong>
+                                </span>
+                            </div>
+                            <div className="d-flex justify-content-end gap-2">
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-secondary btn-sm"
+                                    onClick={() => setPreviewFaceUser(null)}
+                                >
+                                    Tutup
+                                </button>
+                                <Link
+                                    href={`/face?user_id=${previewFaceUser.id}`}
+                                    className="btn pk-btn-primary btn-sm px-3 d-inline-flex align-items-center gap-1"
+                                >
+                                    <ScanFace size={14} /> Perbarui Wajah
+                                </Link>
+                            </div>
                         </div>
                     </div>
                 </div>

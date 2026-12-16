@@ -29,6 +29,7 @@ Route::middleware('auth')->group(function () {
 
         // Verifikasi Wajah & Registrasi Biometrik (Enrollment khusus HRD/Super Admin)
         Route::get('/face', [FaceController::class, 'index'])->name('face.index');
+        Route::get('/face/photo/{user}', [FaceController::class, 'photo'])->name('face.photo');
         Route::post('/face/verify-test', [FaceController::class, 'verifyTest'])->name('face.verify-test');
         Route::post('/face/enroll', [FaceController::class, 'enroll'])
             ->middleware('perm:admin.users')
